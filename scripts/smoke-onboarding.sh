@@ -99,33 +99,31 @@ wait_for_duckdb_unlock() {
   done
 }
 
-wait_for_log_pattern() {
-  local file_path="$1"
-  local pattern="$2"
-  local pid="$3"
-  local timeout_seconds="${4:-120}"
+wait_for_run_exit() {
+  local pid="$1"
+  local log_path="$2"
+  local timeout_seconds="${3:-300}"
   local start_time
   start_time=$(date +%s)
 
-  while true; do
-    if [[ -f "$file_path" ]] && grep -q "$pattern" "$file_path"; then
-      return 0
+  while kill -0 "$pid" >/dev/null 2>&1; do
+    local state
+    state=$(ps -o stat= -p "$pid" 2>/dev/null | tr -d '[:space:]' || true)
+    if [[ -z "$state" || "$state" == Z* ]]; then
+      break
     fi
-
-    if ! kill -0 "$pid" >/dev/null 2>&1; then
-      echo "flowctl run exited before log pattern '$pattern' appeared" >&2
-      tail -n 80 "$file_path" >&2 || true
-      return 1
-    fi
-
     if (( $(date +%s) - start_time >= timeout_seconds )); then
-      echo "timed out waiting for log pattern '$pattern' in $file_path" >&2
-      tail -n 80 "$file_path" >&2 || true
-      return 1
+      echo "timed out waiting for bounded pipeline run to finish" >&2
+      tail -n 80 "$log_path" >&2 || true
+      return 124
     fi
-
     sleep 2
   done
+
+  local status=0
+  wait "$pid" || status=$?
+  DUCKDB_PID=""
+  return "$status"
 }
 
 dump_component_logs() {
@@ -157,6 +155,19 @@ run_duckdb_smoke_attempt() {
   sed "s#${TMP_DIR}/stellar-pipeline.duckdb#${database_file}#g" \
     "${TMP_DIR}/stellar-pipeline.yaml" >"${pipeline_file}"
 
+  local source_start source_end
+  source_start=$(sed -nE '/sources:/,$s/^[[:space:]]*start_ledger:[[:space:]]*"?([0-9]+)"?.*/\1/p' "${pipeline_file}" | head -n 1)
+  if [[ -z "${source_start}" ]]; then
+    echo "flowctl init did not resolve a testnet start ledger" >&2
+    return 1
+  fi
+  source_end=$((source_start + 100))
+  SOURCE_END_LEDGER="${source_end}" perl -0pi -e '
+    s/^([ \t]*)start_ledger:[^\n]*\n/$& . $1 . "end_ledger: $ENV{SOURCE_END_LEDGER}\n"/me;
+    s/^([ \t]*)type: stellar-live-source\@v1\.0\.0[ \t]*\n/$& . $1 . "env:\n" . $1 . "  FLOWCTL_SOURCE_BOUNDED: \"true\"\n"/me;
+  ' "${pipeline_file}"
+  echo "Testnet smoke range: ${source_start}..$((source_end - 1))"
+
   echo "DuckDB smoke attempt ${attempt}/3"
   nohup ./bin/flowctl run --control-plane-port 9090 --no-persistence \
     --log-dir "${component_log_dir}" "${pipeline_file}" >"${run_log}" 2>&1 &
@@ -183,29 +194,32 @@ run_duckdb_smoke_attempt() {
     return 1
   fi
 
-  if wait_for_log_pattern "${run_log}" "Stored [0-9][0-9]* contract events" "$DUCKDB_PID" 180; then
-    kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
-    wait "${DUCKDB_PID}" || true
-    DUCKDB_PID=""
-    stop_component_processes
-    if ! wait_for_duckdb_unlock "${database_file}" 180; then
-      return 1
+  local run_status=0
+  if wait_for_run_exit "$DUCKDB_PID" "$run_log" 300; then
+    run_status=0
+  else
+    run_status=$?
+    if [[ -n "${DUCKDB_PID}" ]]; then
+      kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
+      wait "${DUCKDB_PID}" || true
+      DUCKDB_PID=""
     fi
-    DUCKDB_DB_PATH="${database_file}"
-    return 0
+    echo "bounded testnet pipeline exited with status ${run_status}" >&2
+    tail -n 80 "${run_log}" >&2 || true
+    stop_component_processes
+    dump_component_logs "${component_log_dir}"
+    if grep -q "unexpected EOF" "${run_log}"; then
+      return 2
+    fi
+    return 1
   fi
 
-  if [[ -n "${DUCKDB_PID}" ]]; then
-    kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
-    wait "${DUCKDB_PID}" || true
-    DUCKDB_PID=""
-  fi
   stop_component_processes
-  dump_component_logs "${component_log_dir}"
-  if grep -q "unexpected EOF" "${run_log}"; then
-    return 2
+  if ! wait_for_duckdb_unlock "${database_file}" 180; then
+    return 1
   fi
-  return 1
+  DUCKDB_DB_PATH="${database_file}"
+  return 0
 }
 
 wait_for_postgres_events() {
