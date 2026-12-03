@@ -7,6 +7,7 @@ POSTGRES_PID=""
 POSTGRES_CONTAINER="flowctl-smoke-postgres"
 DUCKDB_DB_PATH=""
 DUCKDB_RUN_LOG=""
+DUCKDB_COMPONENT_LOG_DIR=""
 
 stop_component_processes() {
   pkill -f '/\.flowctl/components/(duckdb-consumer|postgres-consumer|contract-events-processor|stellar-live-source)/.*/component' >/dev/null 2>&1 || true
@@ -151,6 +152,7 @@ run_duckdb_smoke_attempt() {
   local pipeline_file="${TMP_DIR}/stellar-pipeline-${attempt}.yaml"
   local database_file="${TMP_DIR}/stellar-pipeline-${attempt}.duckdb"
   DUCKDB_RUN_LOG="${run_log}"
+  DUCKDB_COMPONENT_LOG_DIR="${component_log_dir}"
 
   sed "s#${TMP_DIR}/stellar-pipeline.duckdb#${database_file}#g" \
     "${TMP_DIR}/stellar-pipeline.yaml" >"${pipeline_file}"
@@ -330,6 +332,7 @@ count=$(query_duckdb "${DUCKDB_DB_PATH}" "SELECT COUNT(*) FROM contract_events;"
 if [[ -z "${count}" || "${count}" == "0" ]]; then
   echo "duckdb starter pipeline produced no contract events" >&2
   tail -n 40 "${DUCKDB_RUN_LOG}" >&2 || true
+  dump_component_logs "${DUCKDB_COMPONENT_LOG_DIR}"
   exit 1
 fi
 
