@@ -5,6 +5,8 @@ TMP_DIR=$(mktemp -d)
 DUCKDB_PID=""
 POSTGRES_PID=""
 POSTGRES_CONTAINER="flowctl-smoke-postgres"
+DUCKDB_DB_PATH=""
+DUCKDB_RUN_LOG=""
 
 stop_component_processes() {
   pkill -f '/\.flowctl/components/(duckdb-consumer|postgres-consumer|contract-events-processor|stellar-live-source)/.*/component' >/dev/null 2>&1 || true
@@ -126,6 +128,86 @@ wait_for_log_pattern() {
   done
 }
 
+dump_component_logs() {
+  local log_dir="$1"
+  local found=0
+  shopt -s nullglob
+  local logs=("${log_dir}"/*.log)
+  shopt -u nullglob
+
+  for log_path in "${logs[@]}"; do
+    found=1
+    echo "--- ${log_path}" >&2
+    cat "${log_path}" >&2 || true
+  done
+
+  if [[ "${found}" == 0 ]]; then
+    echo "no component logs were written under ${log_dir}" >&2
+  fi
+}
+
+run_duckdb_smoke_attempt() {
+  local attempt="$1"
+  local run_log="${TMP_DIR}/duckdb-${attempt}.log"
+  local component_log_dir="${TMP_DIR}/duckdb-component-logs-${attempt}"
+  local pipeline_file="${TMP_DIR}/stellar-pipeline-${attempt}.yaml"
+  local database_file="${TMP_DIR}/stellar-pipeline-${attempt}.duckdb"
+  DUCKDB_RUN_LOG="${run_log}"
+
+  sed "s#${TMP_DIR}/stellar-pipeline.duckdb#${database_file}#g" \
+    "${TMP_DIR}/stellar-pipeline.yaml" >"${pipeline_file}"
+
+  echo "DuckDB smoke attempt ${attempt}/3"
+  nohup ./bin/flowctl run --control-plane-port 9090 --no-persistence \
+    --log-dir "${component_log_dir}" "${pipeline_file}" >"${run_log}" 2>&1 &
+  DUCKDB_PID=$!
+
+  if ! wait_for_control_plane 9090 "$DUCKDB_PID" "$run_log" 180; then
+    dump_component_logs "${component_log_dir}"
+    return 1
+  fi
+  if ! ./bin/flowctl processors list --endpoint 127.0.0.1:9090 >/dev/null; then
+    echo "failed to list registered processors after control plane startup" >&2
+    tail -n 80 "${run_log}" >&2 || true
+    dump_component_logs "${component_log_dir}"
+    return 1
+  fi
+  if ! ./bin/flowctl processors find --input stellar.ledger.v1 --endpoint 127.0.0.1:9090 >/dev/null; then
+    echo "failed to find processors for stellar.ledger.v1" >&2
+    dump_component_logs "${component_log_dir}"
+    return 1
+  fi
+  if ! ./bin/flowctl processors find --output-type stellar.contract.events.v1 --endpoint 127.0.0.1:9090 >/dev/null; then
+    echo "failed to find processors for stellar.contract.events.v1" >&2
+    dump_component_logs "${component_log_dir}"
+    return 1
+  fi
+
+  if wait_for_log_pattern "${run_log}" "Stored [0-9][0-9]* contract events" "$DUCKDB_PID" 180; then
+    kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
+    wait "${DUCKDB_PID}" || true
+    DUCKDB_PID=""
+    stop_component_processes
+    if ! wait_for_duckdb_unlock "${database_file}" 180; then
+      return 1
+    fi
+    DUCKDB_DB_PATH="${database_file}"
+    return 0
+  fi
+
+  if [[ -n "${DUCKDB_PID}" ]]; then
+    kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
+    wait "${DUCKDB_PID}" || true
+    DUCKDB_PID=""
+  fi
+  stop_component_processes
+  dump_component_logs "${component_log_dir}"
+  if grep -q "unexpected EOF" "${run_log}"; then
+    return 2
+  fi
+  return 1
+}
+
 wait_for_postgres_events() {
   local container_name="$1"
   local pid="$2"
@@ -212,23 +294,28 @@ echo "==> Generate starter pipeline"
 perl -0pi -e "s#\./stellar-pipeline\.duckdb#${TMP_DIR}/stellar-pipeline.duckdb#g" "${TMP_DIR}/stellar-pipeline.yaml"
 
 echo "==> DuckDB starter pipeline smoke"
-nohup ./bin/flowctl run --control-plane-port 9090 --no-persistence "${TMP_DIR}/stellar-pipeline.yaml" >"${TMP_DIR}/duckdb.log" 2>&1 &
-DUCKDB_PID=$!
-wait_for_control_plane 9090 "$DUCKDB_PID" "${TMP_DIR}/duckdb.log" 180
-./bin/flowctl processors list --endpoint 127.0.0.1:9090 >/dev/null
-./bin/flowctl processors find --input stellar.ledger.v1 --endpoint 127.0.0.1:9090 >/dev/null
-./bin/flowctl processors find --output-type stellar.contract.events.v1 --endpoint 127.0.0.1:9090 >/dev/null
-wait_for_log_pattern "${TMP_DIR}/duckdb.log" "Stored [0-9][0-9]* contract events" "$DUCKDB_PID" 180
-kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
-wait "${DUCKDB_PID}" || true
-DUCKDB_PID=""
-stop_component_processes
-wait_for_duckdb_unlock "${TMP_DIR}/stellar-pipeline.duckdb" 180
+attempt=1
+while true; do
+  if run_duckdb_smoke_attempt "${attempt}"; then
+    break
+  else
+    attempt_status=$?
+  fi
 
-count=$(query_duckdb "${TMP_DIR}/stellar-pipeline.duckdb" "SELECT COUNT(*) FROM contract_events;")
+  if [[ "${attempt_status}" == 2 && "${attempt}" -lt 3 ]]; then
+    echo "Testnet stream closed unexpectedly; retrying in 5 seconds" >&2
+    sleep 5
+    attempt=$((attempt + 1))
+    continue
+  fi
+
+  exit 1
+done
+
+count=$(query_duckdb "${DUCKDB_DB_PATH}" "SELECT COUNT(*) FROM contract_events;")
 if [[ -z "${count}" || "${count}" == "0" ]]; then
   echo "duckdb starter pipeline produced no contract events" >&2
-  tail -n 40 "${TMP_DIR}/duckdb.log" >&2 || true
+  tail -n 40 "${DUCKDB_RUN_LOG}" >&2 || true
   exit 1
 fi
 

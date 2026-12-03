@@ -2,7 +2,8 @@
   description = "flowctl - Control plane for data pipeline orchestration";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+    # Keep the development toolchain on the nixpkgs revision that provides Go 1.27.4.
+    nixpkgs.url = "github:NixOS/nixpkgs/c555305170f8bdcc9d420912c04cdf3d6d61d08c";
     flake-utils.url = "github:numtide/flake-utils";
   };
 
@@ -13,13 +14,8 @@
         
         # Go version to use.
         #
-        # go_1_27 (1.27.3) rather than go_1_26, because nixpkgs' go_1_26 is
-        # 1.26.9 and go.mod requires >= 1.26.10 for the crypto/x509 fix in
-        # GO-2026-6809. Without this the dev shell is older than the minimum
-        # and every developer relies on Go downloading a toolchain itself.
-        #
-        # No flake.lock change is needed: the pinned nixpkgs already carries
-        # 1.27.3.
+        # Use Go 1.27.4, which includes the net/http fix for GO-2026-6859.
+        # The go.mod minimum is 1.26.11 for users who build on the Go 1.26 line.
         go = pkgs.go_1_27;
 
         # staticcheck must be built with a Go at least as new as the code it
