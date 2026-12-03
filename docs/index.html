@@ -1,182 +1,113 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>flowctl // install and first pipeline</title>
-  <meta name="description" content="Install flowctl, create a starter pipeline, run it locally, and inspect status." />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            ember: '#ff7f50',
-            signal: '#4dd9e4',
-            ash: '#c6c6c6',
-            ink: '#e5e2e1',
-            coal: '#131313',
-            panel: '#1c1b1b',
-            panel2: '#201f1f'
-          },
-          fontFamily: {
-            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
-          }
-        }
-      }
-    }
-  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>flowctl — pipeline operations for Stellar</title>
+  <meta name="description" content="Install flowctl, create a starter pipeline, run it locally, and inspect status.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+  <style>
+    :root{--bg:#141413;--panel:#1c1c1a;--code:#0f0f0e;--line:#2e2d2a;--fg:#ebe9e4;--muted:#a8a49c;--accent:#ff8a5c;--teal:#6fd3c5;--font-sans:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;--font-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;color-scheme:dark}
+    @media(prefers-color-scheme:light){:root{--bg:#fbfaf7;--panel:#f4f2ed;--code:#f4f2ed;--line:#e0ddd5;--fg:#1d1c1a;--muted:#5e5b54;--accent:#b4431b;--teal:#0d6b61;color-scheme:light}}
+    *{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 var(--font-sans);text-wrap:pretty}a{color:var(--accent);text-decoration:none}a:hover{color:var(--fg);text-decoration:underline}:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+    .header{border-bottom:1px solid var(--line)}.header-inner{max-width:1240px;margin:auto;padding:10px 24px;min-height:64px;display:flex;align-items:center;gap:12px 28px;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:10px;color:var(--fg);font:500 19px var(--font-mono)}.version{font:12px var(--font-mono);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 9px}.nav{display:flex;gap:4px 22px;flex:1 1 auto;flex-wrap:wrap}.nav a{color:var(--muted);font-size:14.5px}.nav a:hover{color:var(--fg)}
+    .layout{max-width:1240px;margin:auto;padding:0 24px;display:grid;grid-template-columns:210px minmax(0,760px);gap:56px}.sidebar{padding:36px 0;color:var(--muted);font-size:14px}.sidebar-group{margin-bottom:24px}.sidebar-title{color:var(--fg);font-size:12.5px;font-weight:600;margin-bottom:7px}.sidebar a{display:block;color:var(--muted);padding:3px 0}.sidebar a:hover{color:var(--fg)}main{min-width:0;padding:44px 0 80px}.stack{display:flex;flex-direction:column;gap:16px}section{margin-bottom:64px}.eyebrow{font:500 12px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--teal)}h1,h2,h3,p{margin:0}h1{font-size:clamp(38px,6vw,58px);line-height:1.08;letter-spacing:-.045em;font-weight:600;max-width:760px}h2{font-size:28px;line-height:1.2;letter-spacing:-.025em;font-weight:600}h3{font-size:17px;font-weight:600}.lede{font-size:18px;color:var(--muted);max-width:700px;line-height:1.65}.tagline{font-weight:500}.small{font-size:14px}.muted{color:var(--muted)}.teal{color:var(--teal)}.accent{color:var(--accent)}.measure{max-width:700px}
+    .code{position:relative;background:var(--code);border:1px solid var(--line);border-radius:9px;padding:17px 19px;overflow:auto}.code pre{margin:0;color:var(--fg);font:13px/1.8 var(--font-mono);white-space:pre-wrap;overflow-wrap:anywhere}.code-label{font:500 11px var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--teal);margin-bottom:8px}.caption{font-size:13px;color:var(--muted)}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.card{min-width:0;border:1px solid var(--line);border-radius:9px;padding:18px;background:var(--panel);display:flex;flex-direction:column;gap:12px}.card p{font-size:14px;color:var(--muted)}.card h3{font-size:16px}.feature-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px 36px}.feature-grid p{font-size:14px;color:var(--muted)}.steps{padding-left:22px;margin:0;display:grid;gap:18px}.steps li{padding-left:4px}.step-title{font-weight:600;margin-bottom:9px}.toc{display:flex;flex-wrap:wrap;gap:7px 17px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;font-size:13px}.toc span{color:var(--muted)}.cta{font-size:14px;font-weight:500}.footer{border-top:1px solid var(--line);padding-top:20px;display:flex;flex-wrap:wrap;gap:8px 20px;font-size:13px}
+    @media(max-width:820px){.layout{grid-template-columns:1fr;gap:0}.sidebar{display:none}main{padding-top:34px}.grid.three{grid-template-columns:1fr}.header-inner{gap:8px 18px}.nav{order:2;flex-basis:100%;gap:4px 18px}}
+    @media(max-width:560px){.layout,.header-inner{padding-left:18px;padding-right:18px}.grid,.feature-grid{grid-template-columns:1fr}section{margin-bottom:52px}.lede{font-size:16px}.code{padding:14px}.code pre{font-size:12px}}
+  </style>
 </head>
-<body class="bg-coal text-ink font-mono">
-  <header class="border-b border-white/10 bg-coal/95 sticky top-0 z-10">
-    <div class="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-      <div>
-        <div class="text-2xl font-bold tracking-tight">flowctl</div>
-        <div class="text-sm text-ash">production pipeline orchestration for Stellar</div>
-      </div>
-      <nav class="flex flex-wrap gap-4 text-sm uppercase">
-        <a href="#install" class="text-ash hover:text-ember">install</a>
-        <a href="#first-pipeline" class="text-ash hover:text-ember">first pipeline</a>
-        <a href="quickstart.html" class="text-ash hover:text-ember">quickstart</a>
-        <a href="#troubleshooting" class="text-ash hover:text-ember">troubleshooting</a>
-        <a href="https://github.com/withobsrvr/flowctl" class="text-ash hover:text-ember">repo</a>
-      </nav>
-    </div>
-  </header>
-
-  <main class="max-w-6xl mx-auto px-6 py-12 pb-24">
-    <section class="mb-16">
-      <div class="text-sm uppercase text-signal mb-3">install → init → run → status</div>
-      <h1 class="text-4xl md:text-6xl font-bold leading-tight mb-6">Get a local Stellar pipeline running in minutes.</h1>
-      <p class="text-lg text-ash max-w-3xl leading-relaxed mb-8">
-        <span class="text-ink">flowctl</span> is the orchestration and operations layer.
-        Use <span class="text-signal">nebu</span> for rapid querying and processor prototyping.
-        Use <span class="text-ember">flowctl</span> when you want a supervised pipeline with an embedded control plane,
-        status visibility, and a repeatable operator workflow.
-      </p>
-      <div class="bg-panel border border-white/10 p-6 max-w-3xl">
-        <div class="text-xs uppercase text-signal mb-3">canonical first success</div>
-        <pre class="text-sm whitespace-pre-wrap text-ink">go install github.com/withobsrvr/flowctl@latest
+<body id="top">
+  <header class="header"><div class="header-inner">
+    <a class="brand" href="index.html"><span>flowctl</span><span class="version">v0.0.12</span></a>
+    <nav class="nav" aria-label="Primary"><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a><a href="quickstart.html">Quickstart</a><a href="#troubleshooting">Troubleshooting</a></nav>
+    <a class="small" href="https://github.com/withobsrvr/flowctl">GitHub ↗</a>
+  </div></header>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Page contents">
+      <div class="sidebar-group"><div class="sidebar-title">Get started</div><a href="#top">Introduction</a><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a></div>
+      <div class="sidebar-group"><div class="sidebar-title">Operate</div><a href="#workflow">Operator workflow</a><a href="#troubleshooting">Troubleshooting</a></div>
+      <div class="sidebar-group"><div class="sidebar-title">Learn more</div><a href="quickstart.html">Quickstart</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="../README.md">README</a></div>
+    </aside>
+    <main>
+      <section class="stack">
+        <div class="eyebrow">Stellar pipeline operations</div>
+        <h1>Run your pipeline. Know how it’s doing.</h1>
+        <p class="lede"><strong class="fg">flowctl</strong> supervises Stellar data pipelines, connects their components, and gives you a repeatable way to inspect runs and health. Start locally with a single command, then use the same operator workflow as your pipeline grows.</p>
+        <p class="tagline">Prototype with nebu. Supervise the pipeline with flowctl.</p>
+        <div class="code"><div class="code-label">First success</div><pre>go install github.com/withobsrvr/flowctl@latest
 export PATH="$HOME/go/bin:$PATH"
 flowctl init --preset testnet-duckdb
-flowctl run stellar-pipeline.yaml</pre>
-      </div>
-      <p class="text-sm text-ash mt-4">The default DuckDB path downloads components automatically and does not require a local Docker daemon.</p>
-    </section>
+flowctl run stellar-pipeline.yaml</pre></div>
+        <p class="caption">The DuckDB starter downloads components automatically and does not need a local Docker daemon.</p>
+        <nav class="toc" aria-label="On this page"><span>On this page</span><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a><a href="#workflow">Operations</a><a href="#relationship">nebu and flowctl</a><a href="#troubleshooting">Troubleshooting</a></nav>
+      </section>
 
-    <section id="install" class="mb-16 grid lg:grid-cols-3 gap-6">
-      <div class="bg-panel p-6 border border-white/10">
-        <div class="text-xs uppercase text-signal mb-3">option 1</div>
-        <h2 class="text-xl font-bold mb-3">Go install</h2>
-        <pre class="text-sm whitespace-pre-wrap text-ash">go install github.com/withobsrvr/flowctl@latest
+      <section id="install" class="stack">
+        <div class="eyebrow">Get flowctl</div><h2>Install</h2>
+        <div class="grid three">
+          <article class="card"><h3>Go install</h3><div class="code"><pre>go install github.com/withobsrvr/flowctl@latest
 export PATH="$HOME/go/bin:$PATH"
-flowctl version</pre>
-        <p class="text-sm text-ash mt-4">Best default if you already have Go installed.</p>
-      </div>
-      <div class="bg-panel p-6 border border-white/10">
-        <div class="text-xs uppercase text-signal mb-3">option 2</div>
-        <h2 class="text-xl font-bold mb-3">Curl installer</h2>
-        <pre class="text-sm whitespace-pre-wrap text-ash">curl -sSL https://flowctl.withobsrvr.com/install.sh | sh
-flowctl version</pre>
-        <p class="text-sm text-ash mt-4">Pulls a release binary from GitHub. No toolchain required.</p>
-      </div>
-      <div class="bg-panel p-6 border border-white/10">
-        <div class="text-xs uppercase text-signal mb-3">option 3</div>
-        <h2 class="text-xl font-bold mb-3">Build from source</h2>
-        <pre class="text-sm whitespace-pre-wrap text-ash">git clone https://github.com/withobsrvr/flowctl.git
+flowctl version</pre></div><p>Best if Go is already installed.</p></article>
+          <article class="card"><h3>Install script</h3><div class="code"><pre>curl -sSL https://flowctl.withobsrvr.com/install.sh | sh
+flowctl version</pre></div><p>Downloads a release binary. No Go toolchain required.</p></article>
+          <article class="card"><h3>Build from source</h3><div class="code"><pre>git clone https://github.com/withobsrvr/flowctl.git
 cd flowctl
 make build
-./bin/flowctl version</pre>
-        <p class="text-sm text-ash mt-4">Recommended for contributors working in this repository.</p>
-      </div>
-    </section>
-
-    <section id="first-pipeline" class="mb-16">
-      <div class="text-xs uppercase text-signal mb-3">first pipeline</div>
-      <h2 class="text-3xl font-bold mb-6">Start with DuckDB.</h2>
-      <div class="grid lg:grid-cols-2 gap-6">
-        <div class="bg-panel p-6 border border-white/10">
-          <h3 class="text-lg font-bold mb-4">1. Generate and validate</h3>
-          <pre class="text-sm whitespace-pre-wrap text-ash">flowctl init --preset testnet-duckdb
-flowctl validate stellar-pipeline.yaml</pre>
-          <p class="text-sm text-ash mt-4">This creates a `flowctl/v1` starter pipeline using process orchestration and auto-downloaded components.</p>
+./bin/flowctl version</pre></div><p>For contributors working in this repository.</p></article>
         </div>
-        <div class="bg-panel p-6 border border-white/10">
-          <h3 class="text-lg font-bold mb-4">2. Run and inspect</h3>
-          <pre class="text-sm whitespace-pre-wrap text-ash">flowctl run stellar-pipeline.yaml
+      </section>
+
+      <section id="first-pipeline" class="stack">
+        <div class="eyebrow">Your first pipeline</div><h2>Start with DuckDB</h2>
+        <p class="measure muted">Generate a starter configuration, validate it, then run the pipeline. flowctl uses process orchestration by default and keeps the control plane embedded.</p>
+        <ol class="steps">
+          <li><div class="step-title">Generate and validate</div><div class="code"><pre>flowctl init --preset testnet-duckdb
+flowctl validate stellar-pipeline.yaml</pre></div></li>
+          <li><div class="step-title">Run and inspect</div><div class="code"><pre>flowctl run stellar-pipeline.yaml
 
 # in another terminal
 flowctl status
-flowctl pipelines active</pre>
-          <p class="text-sm text-ash mt-4">The embedded control plane is the default. `status` and `pipelines active` are the core operator checks.</p>
-        </div>
-      </div>
-      <div class="bg-panel2 p-6 border border-white/10 mt-6 max-w-3xl">
-        <h3 class="text-lg font-bold mb-4">3. Query the local DuckDB file</h3>
-        <pre class="text-sm whitespace-pre-wrap text-ash">duckdb stellar-pipeline.duckdb "SELECT event_type, COUNT(*) FROM contract_events GROUP BY event_type"</pre>
-        <p class="text-sm text-ash mt-4">Stop the pipeline first if you want exclusive access to the file from the DuckDB CLI.</p>
-      </div>
-    </section>
+flowctl pipelines active</pre></div></li>
+          <li><div class="step-title">Query the local DuckDB file</div><div class="code"><pre>duckdb stellar-pipeline.duckdb "SELECT event_type, COUNT(*) FROM contract_events GROUP BY event_type"</pre></div><p class="caption">Stop the pipeline first if you need exclusive access from the DuckDB CLI.</p></li>
+        </ol>
+      </section>
 
-    <section class="mb-16 grid lg:grid-cols-2 gap-6">
-      <div class="bg-panel p-6 border border-white/10">
-        <div class="text-xs uppercase text-signal mb-3">when to use what</div>
-        <h2 class="text-2xl font-bold mb-4">flowctl vs nebu</h2>
-        <ul class="space-y-3 text-sm text-ash">
-          <li><span class="text-ember">flowctl</span>: supervised pipelines, run tracking, health visibility, operational workflows.</li>
-          <li><span class="text-signal">nebu</span>: rapid extraction, Unix pipes, local experimentation, processor prototyping.</li>
-          <li>Prototype with nebu, then productionize behind flowctl.</li>
-        </ul>
-      </div>
-      <div class="bg-panel p-6 border border-white/10">
-        <div class="text-xs uppercase text-signal mb-3">operator workflow</div>
-        <h2 class="text-2xl font-bold mb-4">Canonical commands</h2>
-        <pre class="text-sm whitespace-pre-wrap text-ash">flowctl init
+      <section id="workflow" class="stack">
+        <div class="eyebrow">Operate</div><h2>A repeatable operator workflow</h2>
+        <p class="measure muted">Validate before you run. Check health while it is active, then use the run ID to inspect or stop a specific run.</p>
+        <div class="code"><pre>flowctl init
 flowctl validate stellar-pipeline.yaml
 flowctl run stellar-pipeline.yaml
 flowctl status
 flowctl pipelines active
 flowctl pipelines run-info &lt;run-id&gt;
-flowctl pipelines stop &lt;run-id&gt;</pre>
-      </div>
-    </section>
+flowctl pipelines stop &lt;run-id&gt;</pre></div>
+      </section>
 
-    <section id="troubleshooting" class="mb-16">
-      <div class="text-xs uppercase text-signal mb-3">troubleshooting</div>
-      <h2 class="text-3xl font-bold mb-6">Common first-run issues</h2>
-      <div class="grid lg:grid-cols-2 gap-6">
-        <div class="bg-panel p-6 border border-white/10">
-          <h3 class="text-lg font-bold mb-3">Port already in use</h3>
-          <pre class="text-sm whitespace-pre-wrap text-ash">flowctl run --control-plane-port 0 stellar-pipeline.yaml</pre>
-          <p class="text-sm text-ash mt-4">Or choose a fixed port and pass the same address/port to `flowctl status` and `flowctl pipelines active`.</p>
+      <section id="relationship" class="stack">
+        <div class="eyebrow">Choose the right tool</div><h2>nebu and flowctl</h2>
+        <div class="grid">
+          <article class="card"><h3 class="accent">flowctl</h3><p>Supervised pipelines, run tracking, health visibility, and operational workflows. Use it when a pipeline needs to keep running reliably.</p></article>
+          <article class="card"><h3 class="teal">nebu</h3><p>Rapid extraction, Unix pipes, local experimentation, and processor prototyping. Use it to explore and compose Stellar data streams.</p></article>
         </div>
-        <div class="bg-panel p-6 border border-white/10">
-          <h3 class="text-lg font-bold mb-3">Component download failed</h3>
-          <pre class="text-sm whitespace-pre-wrap text-ash">flowctl run stellar-pipeline.yaml --log-level=debug</pre>
-          <p class="text-sm text-ash mt-4">First run requires network access to fetch components into `~/.flowctl/`.</p>
-        </div>
-        <div class="bg-panel p-6 border border-white/10">
-          <h3 class="text-lg font-bold mb-3">DuckDB CLI missing</h3>
-          <p class="text-sm text-ash leading-relaxed">The pipeline still works without the DuckDB CLI. Install `duckdb` separately if you want to query the generated file from your shell.</p>
-        </div>
-        <div class="bg-panel p-6 border border-white/10">
-          <h3 class="text-lg font-bold mb-3">Status cannot connect</h3>
-          <pre class="text-sm whitespace-pre-wrap text-ash">flowctl status --control-plane-address 127.0.0.1 --control-plane-port 9090</pre>
-          <p class="text-sm text-ash mt-4">Use the same control plane address and port you started the pipeline with.</p>
-        </div>
-      </div>
-    </section>
+        <p class="measure muted">Build and test a processor with nebu, then connect it to a supervised pipeline with flowctl.</p>
+      </section>
 
-    <section class="border-t border-white/10 pt-8 text-sm text-ash">
-      <div class="flex flex-wrap gap-4">
-        <a class="hover:text-ember" href="../README.md">README</a>
-        <a class="hover:text-ember" href="quickstart.html">quickstart</a>
-        <a class="hover:text-ember" href="init-command.md">init command</a>
-        <a class="hover:text-ember" href="flowctl-vs-nebu.md">flowctl vs nebu</a>
-        <a class="hover:text-ember" href="ONBOARDING_PLAN.md">onboarding plan</a>
-      </div>
-    </section>
-  </main>
+      <section id="troubleshooting" class="stack">
+        <div class="eyebrow">Troubleshooting</div><h2>Common first-run issues</h2>
+        <div class="grid">
+          <article class="card"><h3>Port already in use</h3><div class="code"><pre>flowctl run --control-plane-port 0 stellar-pipeline.yaml</pre></div><p>Or choose a fixed port and use that address and port for status commands.</p></article>
+          <article class="card"><h3>Component download failed</h3><div class="code"><pre>flowctl run stellar-pipeline.yaml --log-level=debug</pre></div><p>The first run needs network access to download components into <code>~/.flowctl/</code>.</p></article>
+          <article class="card"><h3>DuckDB CLI missing</h3><p>The pipeline still works without the DuckDB CLI. Install <code>duckdb</code> separately to query its output from your shell.</p></article>
+          <article class="card"><h3>Status cannot connect</h3><div class="code"><pre>flowctl status --control-plane-address 127.0.0.1 --control-plane-port 9090</pre></div><p>Use the address and port where the pipeline’s control plane is listening.</p></article>
+        </div>
+      </section>
+      <footer class="footer"><a href="../README.md">README</a><a href="quickstart.html">Quickstart</a><a href="init-command.md">init reference</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="https://github.com/withobsrvr/flowctl">GitHub</a></footer>
+    </main>
+  </div>
 </body>
 </html>
