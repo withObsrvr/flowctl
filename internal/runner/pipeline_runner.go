@@ -130,6 +130,7 @@ func NewPipelineRunner(pipeline *model.Pipeline, config Config) (*PipelineRunner
 		if err != nil {
 			return nil, fmt.Errorf("failed to create process orchestrator: %w", err)
 		}
+		processOrch.SetLogDir(config.LogDir)
 		orch = processOrch
 	case "container", "docker":
 		// Create Docker orchestrator
@@ -768,6 +769,7 @@ func (r *PipelineRunner) syncEmbeddedControlPlaneEndpoint() error {
 		if err != nil {
 			return fmt.Errorf("failed to recreate process orchestrator: %w", err)
 		}
+		processOrch.SetLogDir(r.config.LogDir)
 		r.orchestrator = processOrch
 	case "container", "docker":
 		dockerOrch, err := orchestrator.NewDockerOrchestrator(endpoint)

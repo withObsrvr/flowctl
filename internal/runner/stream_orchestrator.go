@@ -218,6 +218,7 @@ func (s *StreamOrchestrator) forwardSource(from interface {
 			return s.edge(fromID, toID, "source-processor", "recv", nil, err)
 		}
 		if err := to.Send(event); err != nil {
+			err = processorSendError(to, err)
 			return s.edge(fromID, toID, "source-processor", "send", event, err)
 		}
 	}
@@ -236,8 +237,31 @@ func (s *StreamOrchestrator) forward(from, to flowctlv1.ProcessorService_Process
 			return s.edge(fromID, toID, "processor-processor", "recv", nil, err)
 		}
 		if err := to.Send(event); err != nil {
+			err = processorSendError(to, err)
 			return s.edge(fromID, toID, "processor-processor", "send", event, err)
 		}
+	}
+}
+
+// A bidirectional gRPC stream may report EOF from Send before delivering the
+// processor's terminal status. Close our send side and drain the response so
+// failures retain the processor's actual gRPC status and message.
+func processorSendError(stream flowctlv1.ProcessorService_ProcessClient, sendErr error) error {
+	if !errors.Is(sendErr, io.EOF) {
+		return sendErr
+	}
+	if err := stream.CloseSend(); err != nil && !errors.Is(err, io.EOF) {
+		return err
+	}
+	for {
+		_, err := stream.Recv()
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, io.EOF) {
+			return err
+		}
+		return sendErr
 	}
 }
 

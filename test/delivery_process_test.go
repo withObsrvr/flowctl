@@ -95,6 +95,7 @@ spec:
 			ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, flowctl, "run", "--show-status=false", "--db-path", db, "--control-plane-port=0", "--log-dir", filepath.Join(dir, tc.mode+"-logs"), file)
+			componentLog := filepath.Join(dir, tc.mode+"-logs", "sink.log")
 			cmd.Dir = filepath.Join(dir, strings.ReplaceAll(t.Name(), "/", "-"))
 			if err := os.MkdirAll(cmd.Dir, 0700); err != nil {
 				t.Fatal(err)
@@ -108,10 +109,9 @@ spec:
 					t.Fatal(err)
 				}
 				if tc.mode == "drain-stop" {
-					logPath := filepath.Join(cmd.Dir, "logs", "sink.log")
 					deadline := time.Now().Add(10 * time.Second)
 					for time.Now().Before(deadline) {
-						contents, _ := os.ReadFile(logPath)
+						contents, _ := os.ReadFile(componentLog)
 						if strings.Contains(string(contents), "DELIVERY_RECEIVED id=") {
 							break
 						}
@@ -155,13 +155,13 @@ spec:
 				t.Fatalf("missing failing edge:\n%s", out)
 			}
 			if tc.mode == "drain-stop" {
-				contents, readErr := os.ReadFile(filepath.Join(cmd.Dir, "logs", "sink.log"))
+				contents, readErr := os.ReadFile(componentLog)
 				if readErr != nil || strings.Contains(string(contents), "DELIVERY_RECEIVED id=119") {
 					t.Fatalf("drain did not stop in flight: %v %s", readErr, contents)
 				}
 			}
 			if tc.mode == "drain" && !tc.failed {
-				contents, readErr := os.ReadFile(filepath.Join(cmd.Dir, "logs", "sink.log"))
+				contents, readErr := os.ReadFile(componentLog)
 				if readErr != nil {
 					t.Fatal(readErr)
 				}
