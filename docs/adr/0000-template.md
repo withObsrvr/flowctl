@@ -1,6 +1,6 @@
 ---
 status: proposed
-date: YYYY-MM-DD
+date: # YYYY-MM-DD
 decision-makers: 
 consulted: 
 informed: 
