@@ -166,7 +166,7 @@ run_duckdb_smoke_attempt() {
   source_end=$((source_start + 100))
   SOURCE_END_LEDGER="${source_end}" perl -0pi -e '
     s/^([ \t]*)start_ledger:[^\n]*\n/$& . $1 . "end_ledger: $ENV{SOURCE_END_LEDGER}\n"/me;
-    s/^([ \t]*)type: stellar-live-source\@v1\.0\.0[ \t]*\n/$& . $1 . "env:\n" . $1 . "  FLOWCTL_SOURCE_BOUNDED: \"true\"\n"/me;
+    s/^([ \t]*)type: raw-ledger-source\@0\.2\.4[ \t]*\n/$& . $1 . "env:\n" . $1 . "  FLOWCTL_SOURCE_BOUNDED: \"true\"\n"/me;
   ' "${pipeline_file}"
   echo "Testnet smoke range: ${source_start}..$((source_end - 1))"
 
@@ -197,25 +197,30 @@ run_duckdb_smoke_attempt() {
   fi
 
   local run_status=0
-  if wait_for_run_exit "$DUCKDB_PID" "$run_log" 300; then
-    run_status=0
-  else
-    run_status=$?
-    if [[ -n "${DUCKDB_PID}" ]]; then
-      kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
-      wait "${DUCKDB_PID}" || true
-      DUCKDB_PID=""
+  # raw-ledger-source is a long-running service even after it reaches end_ledger.
+  # Let the bounded range stream, then stop flowctl cleanly so DuckDB can flush.
+  for _ in $(seq 1 90); do
+    if ! kill -0 "$DUCKDB_PID" >/dev/null 2>&1; then
+      echo "flowctl run exited before the bounded smoke window completed" >&2
+      tail -n 80 "${run_log}" >&2 || true
+      stop_component_processes
+      dump_component_logs "${component_log_dir}"
+      return 1
     fi
-    echo "bounded testnet pipeline exited with status ${run_status}" >&2
+    sleep 1
+  done
+  if [[ -n "${DUCKDB_PID}" ]]; then
+    kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
+    wait "${DUCKDB_PID}" || true
+    DUCKDB_PID=""
+  fi
+  if [[ ! -f "${database_file}" ]]; then
+    echo "bounded testnet pipeline did not create its DuckDB file" >&2
     tail -n 80 "${run_log}" >&2 || true
     stop_component_processes
     dump_component_logs "${component_log_dir}"
-    if grep -q "unexpected EOF" "${run_log}"; then
-      return 2
-    fi
     return 1
   fi
-
   stop_component_processes
   if ! wait_for_duckdb_unlock "${database_file}" 180; then
     return 1
