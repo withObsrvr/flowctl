@@ -195,13 +195,13 @@ jobs:
     name: Onboarding smoke tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      FLOWCTL_SMOKE_TMP_DIR: ${{ runner.temp }}/flowctl-onboarding-smoke
     steps:
       - uses: actions/checkout@v4
 
       - name: Prepare smoke diagnostics directory
-        run: mkdir -p "${FLOWCTL_SMOKE_TMP_DIR}"
+        run: |
+          echo "FLOWCTL_SMOKE_TMP_DIR=${RUNNER_TEMP}/flowctl-onboarding-smoke" >> "${GITHUB_ENV}"
+          mkdir -p "${RUNNER_TEMP}/flowctl-onboarding-smoke"
 
       - uses: actions/setup-go@v5
         with:
