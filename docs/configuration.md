@@ -354,7 +354,7 @@ spec:
 
   processors:
     - id: contract-events
-      type: contract-events-processor@v1.0.0
+      type: contract-events-processor@v0.1.7
       inputs: ["stellar-source"]
 
   sinks:
