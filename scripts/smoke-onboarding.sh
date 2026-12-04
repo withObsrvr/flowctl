@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TMP_DIR=$(mktemp -d)
+TMP_DIR="${FLOWCTL_SMOKE_TMP_DIR:-$(mktemp -d)}"
+mkdir -p "${TMP_DIR}"
 DUCKDB_PID=""
 POSTGRES_PID=""
 POSTGRES_CONTAINER="flowctl-smoke-postgres"
@@ -14,11 +15,17 @@ stop_component_processes() {
 }
 
 cleanup() {
+  local status=$?
   if [[ -n "${DUCKDB_PID}" ]]; then kill "${DUCKDB_PID}" >/dev/null 2>&1 || true; fi
   if [[ -n "${POSTGRES_PID}" ]]; then kill "${POSTGRES_PID}" >/dev/null 2>&1 || true; fi
   stop_component_processes
   docker rm -f "${POSTGRES_CONTAINER}" >/dev/null 2>&1 || true
-  rm -rf "${TMP_DIR}"
+  if [[ "${status}" == 0 ]]; then
+    rm -rf "${TMP_DIR}"
+  else
+    echo "onboarding smoke diagnostics preserved at ${TMP_DIR}" >&2
+  fi
+  return "${status}"
 }
 trap cleanup EXIT
 
