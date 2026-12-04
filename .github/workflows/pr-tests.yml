@@ -200,8 +200,8 @@ jobs:
 
       - name: Prepare smoke diagnostics directory
         run: |
-          echo "FLOWCTL_SMOKE_TMP_DIR=${RUNNER_TEMP}/flowctl-onboarding-smoke" >> "${GITHUB_ENV}"
-          mkdir -p "${RUNNER_TEMP}/flowctl-onboarding-smoke"
+          echo "FLOWCTL_SMOKE_TMP_DIR=${GITHUB_WORKSPACE}/flowctl-onboarding-smoke" >> "${GITHUB_ENV}"
+          mkdir -p "${GITHUB_WORKSPACE}/flowctl-onboarding-smoke"
 
       - uses: actions/setup-go@v5
         with:
@@ -226,6 +226,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: onboarding-smoke-diagnostics
-          path: ${{ runner.temp }}/flowctl-onboarding-smoke
+          path: flowctl-onboarding-smoke
           if-no-files-found: warn
           retention-days: 7
