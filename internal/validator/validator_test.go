@@ -60,7 +60,7 @@ func TestValidatorAcceptsQuickstartStylePipeline(t *testing.T) {
 			Sources: []model.Component{{ID: "stellar-source", Type: "stellar-live-source@v1.0.0"}},
 			Processors: []model.Component{{
 				ID:     "contract-events",
-				Type:   "contract-events-processor@v1.0.0",
+				Type:   "contract-events-processor@v0.1.7",
 				Inputs: []string{"stellar-source"},
 			}},
 			Sinks: []model.Component{{
