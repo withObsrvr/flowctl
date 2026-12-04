@@ -326,6 +326,9 @@ spec:
       type: stellar-live-source@v1.0.0
       config:
         network_passphrase: "Test SDF Network ; September 2015"
+      env:
+        COMPONENT_ID: contract-events
+        PORT: ":50054"
         backend_type: RPC
         rpc_endpoint: https://soroban-testnet.stellar.org
         start_ledger: 54000000

@@ -355,6 +355,9 @@ spec:
   processors:
     - id: contract-events
       type: contract-events-processor@v0.1.7
+      env:
+        COMPONENT_ID: contract-events
+        PORT: ":50054"
       inputs: ["stellar-source"]
 
   sinks:

@@ -378,6 +378,10 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 			"config": map[string]interface{}{
 				"network_passphrase": networkPassphrase,
 			},
+			"env": map[string]string{
+				"COMPONENT_ID": "contract-events",
+				"PORT":         ":50054",
+			},
 			"inputs": []string{"stellar-source"},
 		},
 	}

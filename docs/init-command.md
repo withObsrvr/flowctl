@@ -96,6 +96,9 @@ spec:
       type: contract-events-processor@v0.1.7
       config:
         network_passphrase: "Test SDF Network ; September 2015"
+      env:
+        COMPONENT_ID: contract-events
+        PORT: ":50054"
       inputs: ["stellar-source"]
 
   sinks:
@@ -192,6 +195,9 @@ spec:
       type: contract-events-processor@v0.1.7
       config:
         network_passphrase: <network-passphrase>
+      env:
+        COMPONENT_ID: contract-events
+        PORT: ":50054"
       inputs: ["stellar-source"]
 
   sinks:
