@@ -1,6 +1,6 @@
 {
   "name": "contract-events-processor",
-  "version": "1.0.0",
+  "version": "0.1.7",
   "type": "processor",
   "description": "Extracts Soroban contract events from Stellar ledgers",
   "input_types": ["stellar.ledger.v1"],
