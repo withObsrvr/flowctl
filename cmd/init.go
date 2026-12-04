@@ -374,7 +374,7 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 	processors := []map[string]interface{}{
 		{
 			"id":   "contract-events",
-			"type": "contract-events-processor@v1.0.0",
+			"type": "contract-events-processor@v0.1.7",
 			"config": map[string]interface{}{
 				"network_passphrase": networkPassphrase,
 			},
