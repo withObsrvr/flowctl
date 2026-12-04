@@ -10,7 +10,7 @@ DUCKDB_RUN_LOG=""
 DUCKDB_COMPONENT_LOG_DIR=""
 
 stop_component_processes() {
-  pkill -f '/\.flowctl/components/(duckdb-consumer|postgres-consumer|contract-events-processor|stellar-live-source)/.*/component' >/dev/null 2>&1 || true
+  pkill -f '/\.flowctl/components/(duckdb-consumer|postgres-consumer|contract-events-processor|stellar-live-source|raw-ledger-source)/.*/component' >/dev/null 2>&1 || true
 }
 
 cleanup() {
