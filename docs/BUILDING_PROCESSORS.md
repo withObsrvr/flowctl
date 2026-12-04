@@ -343,6 +343,7 @@ spec:
   sinks:
     - id: duckdb-sink
       type: duckdb-consumer@v1.0.0
+      input_event_types: ["stellar.contract.event.v1"]
       inputs: ["contract-events"]
       config:
         database_path: ./reference.duckdb

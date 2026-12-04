@@ -34,6 +34,7 @@ spec:
   sinks:
     - id: postgres-sink
       type: postgres-consumer@v1.0.0
+      input_event_types: ["stellar.contract.event.v1"]
       config:
         postgres_host: localhost
         postgres_port: "5432"

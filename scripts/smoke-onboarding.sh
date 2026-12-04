@@ -197,8 +197,8 @@ run_duckdb_smoke_attempt() {
     dump_component_logs "${component_log_dir}"
     return 1
   fi
-  if ! ./bin/flowctl processors find --output-type stellar.contract.events.v1 --endpoint 127.0.0.1:9090 >/dev/null; then
-    echo "failed to find processors for stellar.contract.events.v1" >&2
+  if ! ./bin/flowctl processors find --output-type stellar.contract.event.v1 --endpoint 127.0.0.1:9090 >/dev/null; then
+    echo "failed to find processors for stellar.contract.event.v1" >&2
     dump_component_logs "${component_log_dir}"
     return 1
   fi
