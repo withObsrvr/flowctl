@@ -364,7 +364,7 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 	sources := []map[string]interface{}{
 		{
 			"id":     "stellar-source",
-			"type":   "raw-ledger-source@0.2.4",
+			"type":   "raw-ledger-source@0.2.6",
 			"config": sourceConfig,
 		},
 	}
