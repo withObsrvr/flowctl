@@ -159,8 +159,7 @@ func (s *StreamOrchestrator) WireAll() error {
 				s.cancel()
 				return s.edge(last, sink.ID, kind, "open", nil, err)
 			}
-			acceptedTypes := sinkAcceptedEventTypes(sink, info.InputEventTypes)
-			sinks = append(sinks, sinkStream{id: sink.ID, accepted: acceptedTypes, stream: stream})
+			sinks = append(sinks, sinkStream{id: sink.ID, accepted: info.InputEventTypes, stream: stream})
 		}
 		if len(streams) == 0 {
 			if len(sinks) == 0 {
@@ -184,13 +183,6 @@ func (s *StreamOrchestrator) WireAll() error {
 		s.launch(func() error { return s.fanOut(streams[len(streams)-1], last, sinks) })
 	}
 	return nil
-}
-
-func sinkAcceptedEventTypes(sink model.Component, registeredTypes []string) []string {
-	if len(sink.InputEventTypes) > 0 {
-		return sink.InputEventTypes
-	}
-	return registeredTypes
 }
 
 // Boundedness is declared, not inferred from component-specific endpoints.

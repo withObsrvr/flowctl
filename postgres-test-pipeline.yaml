@@ -26,7 +26,6 @@ spec:
           inputs:
             - contract-events
           type: postgres-consumer@v1.0.0
-          input_event_types: ["stellar.contract.event.v1"]
     sources:
         - config:
             backend_type: RPC

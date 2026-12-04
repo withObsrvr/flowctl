@@ -150,21 +150,6 @@ func TestFanOutFailuresAndCompletion(t *testing.T) {
 	}
 }
 
-func TestFanOutUsesConfiguredSinkInputTypes(t *testing.T) {
-	s := testOrchestrator(t)
-	sink := &fakeSink{}
-	event := &flowctlv1.Event{Id: "1", Type: "stellar.contract.event.v1"}
-	registeredTypes := []string{"stellar.contract.events.v1"}
-	configuredSink := model.Component{InputEventTypes: []string{"stellar.contract.event.v1"}}
-	acceptedTypes := sinkAcceptedEventTypes(configuredSink, registeredTypes)
-
-	if err := s.fanOut(&fakeProcessor{events: []*flowctlv1.Event{event}}, "contract-events", []sinkStream{{id: "duckdb", accepted: acceptedTypes, stream: sink}}); err != nil {
-		t.Fatalf("fanOut() error = %v", err)
-	}
-	if sink.sent != 1 {
-		t.Fatalf("sink received %d events, want 1 (registered types were %v)", sink.sent, registeredTypes)
-	}
-}
 func TestFanOutAcknowledgements(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

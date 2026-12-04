@@ -399,8 +399,7 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 			"config": map[string]interface{}{
 				"database_path": fmt.Sprintf("./%s.duckdb", name),
 			},
-			"input_event_types": []string{"stellar.contract.event.v1"},
-			"inputs":            []string{"contract-events"},
+			"inputs": []string{"contract-events"},
 		})
 	case "postgres":
 		sinks = append(sinks, map[string]interface{}{
@@ -413,8 +412,7 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 				"postgres_user":     "postgres",
 				"postgres_password": "postgres",
 			},
-			"input_event_types": []string{"stellar.contract.event.v1"},
-			"inputs":            []string{"contract-events"},
+			"inputs": []string{"contract-events"},
 		})
 	}
 

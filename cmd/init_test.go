@@ -78,12 +78,4 @@ func TestGenerateIntentConfiguresContractEventsProcessorForProcessRunner(t *test
 	if env["PORT"] != ":50054" {
 		t.Errorf("PORT = %q, want :50054", env["PORT"])
 	}
-	sinks, ok := spec["sinks"].([]map[string]interface{})
-	if !ok || len(sinks) != 1 {
-		t.Fatalf("expected one sink, got %#v", spec["sinks"])
-	}
-	inputTypes, ok := sinks[0]["input_event_types"].([]string)
-	if !ok || len(inputTypes) != 1 || inputTypes[0] != "stellar.contract.event.v1" {
-		t.Errorf("sink input_event_types = %#v, want [stellar.contract.event.v1]", sinks[0]["input_event_types"])
-	}
 }

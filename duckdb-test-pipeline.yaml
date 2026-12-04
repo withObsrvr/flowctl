@@ -22,7 +22,6 @@ spec:
           inputs:
             - contract-events
           type: duckdb-consumer@v1.0.0
-          input_event_types: ["stellar.contract.event.v1"]
     sources:
         - config:
             backend_type: RPC
