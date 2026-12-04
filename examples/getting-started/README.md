@@ -192,7 +192,7 @@ spec:
 
   processors:
     - id: contract-events
-      type: contract-events-processor@v1.0.0
+      type: contract-events-processor@v0.1.7
       config:
         network_passphrase: "Test SDF Network ; September 2015"
       inputs: ["stellar-source"]
