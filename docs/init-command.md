@@ -103,7 +103,7 @@ spec:
 
   sinks:
     - id: duckdb-sink
-      type: duckdb-consumer@v1.0.0
+      type: duckdb-consumer@v1.0.1
       config:
         database_path: ./stellar-pipeline.duckdb
       inputs: ["contract-events"]
@@ -124,7 +124,7 @@ When you run a pipeline created by `flowctl init`, components are automatically 
 | Component | Image | Type | Description |
 |-----------|-------|------|-------------|
 | Stellar Live Source | `docker.io/withobsrvr/stellar-live-source:v1.0.0` | Source | Streams Stellar ledger data in real-time |
-| DuckDB Consumer | `docker.io/withobsrvr/duckdb-consumer:v1.0.0` | Sink | Writes data to embedded DuckDB database |
+| DuckDB Consumer | `docker.io/withobsrvr/duckdb-consumer:v1.0.1` | Sink | Writes data to embedded DuckDB database |
 | PostgreSQL Sink | `docker.io/withobsrvr/postgres-consumer:v1.0.0` | Sink | Writes data to PostgreSQL database |
 
 ### Registry Information
@@ -163,7 +163,7 @@ To pre-download components:
 
 ```bash
 docker pull docker.io/withobsrvr/stellar-live-source:v1.0.0
-docker pull docker.io/withobsrvr/duckdb-consumer:v1.0.0
+docker pull docker.io/withobsrvr/duckdb-consumer:v1.0.1
 docker pull docker.io/withobsrvr/postgres-consumer:v1.0.0
 ```
 

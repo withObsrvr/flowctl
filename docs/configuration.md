@@ -362,7 +362,7 @@ spec:
 
   sinks:
     - id: duckdb-sink
-      type: duckdb-consumer@v1.0.0
+      type: duckdb-consumer@v1.0.1
       inputs: ["contract-events"]
 ```
 

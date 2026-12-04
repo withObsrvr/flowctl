@@ -1,6 +1,6 @@
 {
   "name": "duckdb-consumer",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "DuckDB sink for Stellar pipeline data (ledgers and contract events)",
   "type": "sink",
   "input_types": ["stellar.ledger.v1", "stellar.contract.events.v1"],

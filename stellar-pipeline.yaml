@@ -21,7 +21,7 @@ spec:
           id: duckdb-sink
           inputs:
             - contract-events
-          type: duckdb-consumer@v1.0.0
+          type: duckdb-consumer@v1.0.1
     sources:
         - config:
             backend_type: RPC

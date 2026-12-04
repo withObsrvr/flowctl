@@ -395,7 +395,7 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 	case "duckdb":
 		sinks = append(sinks, map[string]interface{}{
 			"id":   "duckdb-sink",
-			"type": "duckdb-consumer@v1.0.0",
+			"type": "duckdb-consumer@v1.0.1",
 			"config": map[string]interface{}{
 				"database_path": fmt.Sprintf("./%s.duckdb", name),
 			},
