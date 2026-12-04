@@ -11,7 +11,7 @@ spec:
           id: contract-events
           inputs:
             - stellar-source
-          type: contract-events-processor@v1.0.0
+          type: contract-events-processor@v0.1.7
     sinks:
         - config:
             database_path: ./stellar-pipeline.duckdb
