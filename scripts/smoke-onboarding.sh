@@ -166,7 +166,7 @@ run_duckdb_smoke_attempt() {
   source_end=$((source_start + 100))
   SOURCE_END_LEDGER="${source_end}" perl -0pi -e '
     s/^([ \t]*)start_ledger:[^\n]*\n/$& . $1 . "end_ledger: $ENV{SOURCE_END_LEDGER}\n"/me;
-    s/^([ \t]*)type: raw-ledger-source\@0\.2\.4[ \t]*\n/$& . $1 . "env:\n" . $1 . "  FLOWCTL_SOURCE_BOUNDED: \"true\"\n"/me;
+    s/^([ \t]*)type: raw-ledger-source\@0\.2\.6[ \t]*\n/$& . $1 . "env:\n" . $1 . "  FLOWCTL_SOURCE_BOUNDED: \"true\"\n"/me;
   ' "${pipeline_file}"
   echo "Testnet smoke range: ${source_start}..$((source_end - 1))"
 
