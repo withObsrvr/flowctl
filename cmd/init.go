@@ -364,7 +364,7 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 	sources := []map[string]interface{}{
 		{
 			"id":     "stellar-source",
-			"type":   "stellar-live-source@v1.0.0",
+			"type":   "raw-ledger-source@0.2.6",
 			"config": sourceConfig,
 		},
 	}
@@ -374,9 +374,13 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 	processors := []map[string]interface{}{
 		{
 			"id":   "contract-events",
-			"type": "contract-events-processor@v1.0.0",
+			"type": "contract-events-processor@v0.1.8",
 			"config": map[string]interface{}{
 				"network_passphrase": networkPassphrase,
+			},
+			"env": map[string]string{
+				"COMPONENT_ID": "contract-events",
+				"PORT":         ":50054",
 			},
 			"inputs": []string{"stellar-source"},
 		},

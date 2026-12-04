@@ -1,23 +1,31 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-TMP_DIR=$(mktemp -d)
+TMP_DIR="${FLOWCTL_SMOKE_TMP_DIR:-$(mktemp -d)}"
+mkdir -p "${TMP_DIR}"
 DUCKDB_PID=""
 POSTGRES_PID=""
 POSTGRES_CONTAINER="flowctl-smoke-postgres"
 DUCKDB_DB_PATH=""
 DUCKDB_RUN_LOG=""
+DUCKDB_COMPONENT_LOG_DIR=""
 
 stop_component_processes() {
-  pkill -f '/\.flowctl/components/(duckdb-consumer|postgres-consumer|contract-events-processor|stellar-live-source)/.*/component' >/dev/null 2>&1 || true
+  pkill -f '/\.flowctl/components/(duckdb-consumer|postgres-consumer|contract-events-processor|stellar-live-source|raw-ledger-source)/.*/component' >/dev/null 2>&1 || true
 }
 
 cleanup() {
+  local status=$?
   if [[ -n "${DUCKDB_PID}" ]]; then kill "${DUCKDB_PID}" >/dev/null 2>&1 || true; fi
   if [[ -n "${POSTGRES_PID}" ]]; then kill "${POSTGRES_PID}" >/dev/null 2>&1 || true; fi
   stop_component_processes
   docker rm -f "${POSTGRES_CONTAINER}" >/dev/null 2>&1 || true
-  rm -rf "${TMP_DIR}"
+  if [[ "${status}" == 0 ]]; then
+    rm -rf "${TMP_DIR}"
+  else
+    echo "onboarding smoke diagnostics preserved at ${TMP_DIR}" >&2
+  fi
+  return "${status}"
 }
 trap cleanup EXIT
 
@@ -99,33 +107,31 @@ wait_for_duckdb_unlock() {
   done
 }
 
-wait_for_log_pattern() {
-  local file_path="$1"
-  local pattern="$2"
-  local pid="$3"
-  local timeout_seconds="${4:-120}"
+wait_for_run_exit() {
+  local pid="$1"
+  local log_path="$2"
+  local timeout_seconds="${3:-300}"
   local start_time
   start_time=$(date +%s)
 
-  while true; do
-    if [[ -f "$file_path" ]] && grep -q "$pattern" "$file_path"; then
-      return 0
+  while kill -0 "$pid" >/dev/null 2>&1; do
+    local state
+    state=$(ps -o stat= -p "$pid" 2>/dev/null | tr -d '[:space:]' || true)
+    if [[ -z "$state" || "$state" == Z* ]]; then
+      break
     fi
-
-    if ! kill -0 "$pid" >/dev/null 2>&1; then
-      echo "flowctl run exited before log pattern '$pattern' appeared" >&2
-      tail -n 80 "$file_path" >&2 || true
-      return 1
-    fi
-
     if (( $(date +%s) - start_time >= timeout_seconds )); then
-      echo "timed out waiting for log pattern '$pattern' in $file_path" >&2
-      tail -n 80 "$file_path" >&2 || true
-      return 1
+      echo "timed out waiting for bounded pipeline run to finish" >&2
+      tail -n 80 "$log_path" >&2 || true
+      return 124
     fi
-
     sleep 2
   done
+
+  local status=0
+  wait "$pid" || status=$?
+  DUCKDB_PID=""
+  return "$status"
 }
 
 dump_component_logs() {
@@ -153,9 +159,23 @@ run_duckdb_smoke_attempt() {
   local pipeline_file="${TMP_DIR}/stellar-pipeline-${attempt}.yaml"
   local database_file="${TMP_DIR}/stellar-pipeline-${attempt}.duckdb"
   DUCKDB_RUN_LOG="${run_log}"
+  DUCKDB_COMPONENT_LOG_DIR="${component_log_dir}"
 
   sed "s#${TMP_DIR}/stellar-pipeline.duckdb#${database_file}#g" \
     "${TMP_DIR}/stellar-pipeline.yaml" >"${pipeline_file}"
+
+  local source_start source_end
+  source_start=$(sed -nE '/sources:/,$s/^[[:space:]]*start_ledger:[[:space:]]*"?([0-9]+)"?.*/\1/p' "${pipeline_file}" | head -n 1)
+  if [[ -z "${source_start}" ]]; then
+    echo "flowctl init did not resolve a testnet start ledger" >&2
+    return 1
+  fi
+  source_end=$((source_start + 100))
+  SOURCE_END_LEDGER="${source_end}" perl -0pi -e '
+    s/^([ \t]*)start_ledger:[^\n]*\n/$& . $1 . "end_ledger: $ENV{SOURCE_END_LEDGER}\n"/me;
+    s/^([ \t]*)type: raw-ledger-source\@0\.2\.6[ \t]*\n/$& . $1 . "env:\n" . $1 . "  FLOWCTL_SOURCE_BOUNDED: \"true\"\n"/me;
+  ' "${pipeline_file}"
+  echo "Testnet smoke range: ${source_start}..$((source_end - 1))"
 
   echo "DuckDB smoke attempt ${attempt}/3"
   nohup ./bin/flowctl run --control-plane-port 9090 --no-persistence \
@@ -183,29 +203,37 @@ run_duckdb_smoke_attempt() {
     return 1
   fi
 
-  if wait_for_log_pattern "${run_log}" "Stored [0-9][0-9]* contract events" "$DUCKDB_PID" 180; then
-    kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
-    wait "${DUCKDB_PID}" || true
-    DUCKDB_PID=""
-    stop_component_processes
-    if ! wait_for_duckdb_unlock "${database_file}" 180; then
+  local run_status=0
+  # raw-ledger-source is a long-running service even after it reaches end_ledger.
+  # Let the bounded range stream, then stop flowctl cleanly so DuckDB can flush.
+  for _ in $(seq 1 90); do
+    if ! kill -0 "$DUCKDB_PID" >/dev/null 2>&1; then
+      echo "flowctl run exited before the bounded smoke window completed" >&2
+      tail -n 80 "${run_log}" >&2 || true
+      stop_component_processes
+      dump_component_logs "${component_log_dir}"
       return 1
     fi
-    DUCKDB_DB_PATH="${database_file}"
-    return 0
-  fi
-
+    sleep 1
+  done
   if [[ -n "${DUCKDB_PID}" ]]; then
     kill "${DUCKDB_PID}" >/dev/null 2>&1 || true
     wait "${DUCKDB_PID}" || true
     DUCKDB_PID=""
   fi
-  stop_component_processes
-  dump_component_logs "${component_log_dir}"
-  if grep -q "unexpected EOF" "${run_log}"; then
-    return 2
+  if [[ ! -f "${database_file}" ]]; then
+    echo "bounded testnet pipeline did not create its DuckDB file" >&2
+    tail -n 80 "${run_log}" >&2 || true
+    stop_component_processes
+    dump_component_logs "${component_log_dir}"
+    return 1
   fi
-  return 1
+  stop_component_processes
+  if ! wait_for_duckdb_unlock "${database_file}" 180; then
+    return 1
+  fi
+  DUCKDB_DB_PATH="${database_file}"
+  return 0
 }
 
 wait_for_postgres_events() {
@@ -316,6 +344,7 @@ count=$(query_duckdb "${DUCKDB_DB_PATH}" "SELECT COUNT(*) FROM contract_events;"
 if [[ -z "${count}" || "${count}" == "0" ]]; then
   echo "duckdb starter pipeline produced no contract events" >&2
   tail -n 40 "${DUCKDB_RUN_LOG}" >&2 || true
+  dump_component_logs "${DUCKDB_COMPONENT_LOG_DIR}"
   exit 1
 fi
 

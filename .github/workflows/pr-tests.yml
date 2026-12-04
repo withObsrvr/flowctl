@@ -198,6 +198,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Prepare smoke diagnostics directory
+        run: |
+          echo "FLOWCTL_SMOKE_TMP_DIR=${GITHUB_WORKSPACE}/flowctl-onboarding-smoke" >> "${GITHUB_ENV}"
+          mkdir -p "${GITHUB_WORKSPACE}/flowctl-onboarding-smoke"
+
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -215,3 +220,12 @@ jobs:
 
       - name: Run onboarding smoke tests
         run: ./scripts/smoke-onboarding.sh
+
+      - name: Upload smoke diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onboarding-smoke-diagnostics
+          path: flowctl-onboarding-smoke
+          if-no-files-found: warn
+          retention-days: 7

@@ -52,7 +52,7 @@ flowctl processors list [flags]
 ```
 NAME                    INPUT TYPE              OUTPUT TYPE              STATUS    ENDPOINT
 ttp-processor-v1        stellar.ledger.v1       stellar.token.transfer   healthy   localhost:50052
-contract-events-v1      stellar.ledger.v1       stellar.contract.event   healthy   localhost:50053
+contract-events-v1      stellar.ledger.v1       stellar.contract.events.v1 healthy   localhost:50053
 ```
 
 ---
@@ -212,7 +212,7 @@ Common event types in the Stellar ecosystem:
 |------------|-------------|------------------|
 | `stellar.ledger.v1` | Raw Stellar ledger data | stellar-live-source |
 | `stellar.token.transfer.v1` | Token transfer events | ttp-processor |
-| `stellar.contract.event.v1` | Smart contract events | contract-events-processor |
+| `stellar.contract.events.v1` | Smart contract events | contract-events-processor |
 | `stellar.payment.v1` | Payment operations | payment-extractor |
 
 ---

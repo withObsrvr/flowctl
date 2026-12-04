@@ -108,7 +108,7 @@ flowctl pipelines stop <run-id>
 `flowctl run` waits for delivery to complete or for an operator to stop it. A
 bounded run completes successfully only after every edge closes and each sink
 acknowledges exactly the events sent to its stream (zero failures and errors).
-Sinks must use flowctl-sdk v0.1.5 or implement the equivalent contract:
+Sinks must use flowctl-sdk v0.1.6 or implement the equivalent contract:
 `EventsConsumed` counts successfully finished handlers, which return only after
 durable commit. A source, processor, or sink delivery failure marks the run
 failed and exits nonzero. An unexpected EOF from an unbounded source is a

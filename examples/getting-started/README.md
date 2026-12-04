@@ -192,9 +192,12 @@ spec:
 
   processors:
     - id: contract-events
-      type: contract-events-processor@v1.0.0
+      type: contract-events-processor@v0.1.8
       config:
         network_passphrase: "Test SDF Network ; September 2015"
+      env:
+        COMPONENT_ID: contract-events
+        PORT: ":50054"
       inputs: ["stellar-source"]
 
   sinks:
