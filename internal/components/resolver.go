@@ -141,22 +141,10 @@ func (r *Resolver) download(ctx context.Context, name, version string) error {
 
 	// Find component binary in extracted filesystem
 	// Convention: component binary is at /component or /bin/component
-	possiblePaths := []string{
-		filepath.Join(extractedPath, "component"),
-		filepath.Join(extractedPath, "bin", "component"),
-		filepath.Join(extractedPath, "app", "component"),
-	}
-
-	var sourceBinaryPath string
-	for _, p := range possiblePaths {
-		if _, err := os.Stat(p); err == nil {
-			sourceBinaryPath = p
-			break
-		}
-	}
+	sourceBinaryPath := findComponentBinary(extractedPath, name)
 
 	if sourceBinaryPath == "" {
-		return fmt.Errorf("component binary not found in image (expected /component or /bin/component)")
+		return fmt.Errorf("component binary not found in image (expected component, bin/component, app/component, or a file named %s)", filepath.Base(name))
 	}
 
 	// Find metadata.json in extracted filesystem
@@ -200,6 +188,27 @@ func (r *Resolver) download(ctx context.Context, name, version string) error {
 	}
 
 	return nil
+}
+
+// findComponentBinary accepts the standard flowctl image path and images whose
+// executable is named after the component (for example, /contract-events-processor).
+func findComponentBinary(extractedPath, name string) string {
+	componentName := filepath.Base(name)
+	possiblePaths := []string{
+		filepath.Join(extractedPath, "component"),
+		filepath.Join(extractedPath, "bin", "component"),
+		filepath.Join(extractedPath, "app", "component"),
+		filepath.Join(extractedPath, componentName),
+		filepath.Join(extractedPath, "bin", componentName),
+		filepath.Join(extractedPath, "app", componentName),
+	}
+
+	for _, path := range possiblePaths {
+		if _, err := os.Stat(path); err == nil {
+			return path
+		}
+	}
+	return ""
 }
 
 // parseComponentRef parses a component reference into name and version
