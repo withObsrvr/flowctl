@@ -120,7 +120,7 @@ spec:
 
   sources:
     - id: stellar-source
-      type: raw-ledger-source@0.2.4
+      type: stellar-live-source@v1.0.0
       config:
         network_passphrase: "Test SDF Network ; September 2015"
         backend_type: RPC
