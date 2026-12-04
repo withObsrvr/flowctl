@@ -195,8 +195,13 @@ jobs:
     name: Onboarding smoke tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      FLOWCTL_SMOKE_TMP_DIR: ${{ runner.temp }}/flowctl-onboarding-smoke
     steps:
       - uses: actions/checkout@v4
+
+      - name: Prepare smoke diagnostics directory
+        run: mkdir -p "${FLOWCTL_SMOKE_TMP_DIR}"
 
       - uses: actions/setup-go@v5
         with:
@@ -215,3 +220,12 @@ jobs:
 
       - name: Run onboarding smoke tests
         run: ./scripts/smoke-onboarding.sh
+
+      - name: Upload smoke diagnostics
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: onboarding-smoke-diagnostics
+          path: ${{ runner.temp }}/flowctl-onboarding-smoke
+          if-no-files-found: warn
+          retention-days: 7
