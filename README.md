@@ -242,7 +242,7 @@ registration and heartbeats alone do not make a data path healthy.
 - **Sinks**: Consume data (e.g., PostgreSQL, webhooks, file storage)
 
 For auto-resolved component refs in `type:`:
-- `stellar-live-source@v1.0.0` resolves to `docker.io/withobsrvr/stellar-live-source:v1.0.0`
+- `raw-ledger-source@0.2.7` resolves to `docker.io/withobsrvr/raw-ledger-source:0.2.7`
 - `myorg/custom-source@v1.2.3` resolves to `docker.io/myorg/custom-source:v1.2.3`
 
 If you do not want auto-download/resolution, use an explicit local binary path with `command:`.

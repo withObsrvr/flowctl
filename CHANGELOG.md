@@ -54,6 +54,7 @@ called out below and, where they change a contract, carry an ADR in `docs/adr/`.
 
 ### Changed
 
+- `flowctl init` and the starter pipeline examples now use `raw-ledger-source@0.2.7`.
 - **BREAKING: `flowctl init --output <file>` is now `--file` / `-f`.** `-o` and
   `--output` select an output *format* everywhere in flowctl, and reusing the
   name for a filename is forbidden by CLI-3. No alias is kept: a local

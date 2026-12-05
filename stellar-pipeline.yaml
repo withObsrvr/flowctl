@@ -29,4 +29,4 @@ spec:
             rpc_endpoint: https://soroban-testnet.stellar.org
             start_ledger: 2191326
           id: stellar-source
-          type: stellar-live-source@v1.0.0
+          type: raw-ledger-source@0.2.7

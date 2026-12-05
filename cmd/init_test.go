@@ -58,6 +58,21 @@ func TestGenerateIntentUsesArchiveRPCForMainnet(t *testing.T) {
 	}
 }
 
+func TestGenerateIntentUsesCurrentRawLedgerSource(t *testing.T) {
+	intent := generateIntent("stellar-pipeline", "stellar-ledger", "duckdb", "testnet", "123", "", "stellar")
+	spec, ok := intent["spec"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("spec missing or wrong type")
+	}
+	sources, ok := spec["sources"].([]map[string]interface{})
+	if !ok || len(sources) != 1 {
+		t.Fatalf("expected one source, got %#v", spec["sources"])
+	}
+	if got, want := sources[0]["type"], defaultRawLedgerSourceType; got != want {
+		t.Fatalf("source type = %v, want %s", got, want)
+	}
+}
+
 func TestGenerateIntentConfiguresContractEventsProcessorForProcessRunner(t *testing.T) {
 	intent := generateIntent("stellar-pipeline", "stellar-ledger", "duckdb", "testnet", "123", "", "stellar")
 	spec, ok := intent["spec"].(map[string]interface{})
