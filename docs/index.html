@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <title>flowctl — pipeline operations for Stellar</title>
   <meta name="description" content="Install flowctl, create a starter pipeline, run it locally, and inspect status.">
+  <link rel="alternate" type="text/plain" href="llms.txt" title="flowctl documentation for AI agents">
 <link rel="stylesheet" href="assets/flowctl-docs.css">
 </head>
 <body id="top">
@@ -14,7 +15,7 @@
       <a class="brand" href="index.html"><span>flowctl</span><span class="version">v0.0.12</span></a>
       <div class="sidebar-group"><div class="sidebar-title">Get started</div><a href="#top">Introduction</a><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a></div>
       <div class="sidebar-group"><div class="sidebar-title">Operate</div><a href="#workflow">Operator workflow</a><a href="#troubleshooting">Troubleshooting</a></div>
-      <div class="sidebar-group"><div class="sidebar-title">Learn more</div><a href="quickstart.html">Quickstart</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="../README.md">README</a></div>
+      <div class="sidebar-group"><div class="sidebar-title">Learn more</div><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build Stellar indexers</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="llms.txt">For AI agents</a><a href="../README.md">README</a></div>
       <a href="https://github.com/withobsrvr/flowctl">GitHub ↗</a>
     </aside>
     <main>
@@ -28,7 +29,7 @@ export PATH="$HOME/go/bin:$PATH"
 flowctl init --preset testnet-duckdb
 flowctl run stellar-pipeline.yaml</pre></div>
         <p class="caption">The DuckDB starter downloads components automatically and does not need a local Docker daemon. On NixOS, enable <a href="https://nix.dev/guides/faq#how-to-run-non-nix-executables">nix-ld</a> so the downloaded DuckDB binary can start.</p>
-        <nav class="toc" aria-label="On this page"><span>On this page</span><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a><a href="#workflow">Operations</a><a href="#relationship">nebu and flowctl</a><a href="#troubleshooting">Troubleshooting</a></nav>
+        <nav class="toc" aria-label="On this page"><span>On this page</span><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a><a href="#workflow">Operations</a><a href="#relationship">nebu and flowctl</a><a href="indexers.html">Build an indexer</a><a href="#agents">For agents</a><a href="#troubleshooting">Troubleshooting</a></nav>
       </section>
 
       <section id="install" class="stack">
@@ -80,6 +81,16 @@ flowctl pipelines stop &lt;run-id&gt;</pre></div>
           <article class="card"><h3 class="teal">nebu</h3><p>Rapid extraction, Unix pipes, local experimentation, and processor prototyping. Use it to explore and compose Stellar data streams.</p></article>
         </div>
         <p class="measure muted">Build and test a processor with nebu, then connect it to a supervised pipeline with flowctl.</p>
+        <p><a href="indexers.html">See how to build a Stellar SDK indexer and run it with flowctl →</a></p>
+      </section>
+
+      <section id="agents" class="stack">
+        <div class="eyebrow">For AI agents</div><h2>Use the agent-ready docs</h2>
+        <p class="measure muted">The plain-text index points to flowctl's quickstart, component and pipeline references, plus the Stellar SDK indexer guide. The skill file describes current capabilities and boundaries so an agent can give accurate setup advice.</p>
+        <div class="grid">
+          <article class="card"><h3>Documentation index</h3><p><a href="llms.txt">flowctl.withobsrvr.com/llms.txt</a></p><p>Plain text, with direct links to the published guides.</p></article>
+          <article class="card"><h3>Agent instructions</h3><p><a href="https://raw.githubusercontent.com/withObsrvr/flowctl/main/docs/SKILL.md">Read SKILL.md on GitHub</a></p><p>Raw Markdown with product facts, constraints, and a recommended indexer path.</p></article>
+        </div>
       </section>
 
       <section id="troubleshooting" class="stack">
@@ -95,7 +106,7 @@ programs.nix-ld.libraries = with pkgs; [
           <article class="card"><h3>Status cannot connect</h3><div class="code"><pre>flowctl status --control-plane-address 127.0.0.1 --control-plane-port 9090</pre></div><p>Use the address and port where the pipeline’s control plane is listening.</p></article>
         </div>
       </section>
-      <footer class="footer"><a href="../README.md">README</a><a href="quickstart.html">Quickstart</a><a href="init-command.md">init reference</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="https://github.com/withobsrvr/flowctl">GitHub</a></footer>
+      <footer class="footer"><a href="../README.md">README</a><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build indexers</a><a href="init-command.md">init reference</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="llms.txt">For AI agents</a><a href="https://github.com/withobsrvr/flowctl">GitHub</a></footer>
     </main>
   </div>
   <script>

@@ -14,7 +14,7 @@ Prototype in nebu
   ↓
 stabilize schema and behavior
   ↓
-promote to a production-ready flowctl processor
+adapt useful logic to the flowctl component contract
 ```
 
 ## Table of Contents
@@ -45,7 +45,6 @@ Both SDKs provide:
 ✅ Configuration management
 ✅ Graceful shutdown
 ✅ Error handling
-✅ Metrics collection
 
 **You focus on:** The business logic of processing data.
 
@@ -53,13 +52,13 @@ Both SDKs provide:
 
 ### New to Stellar Processing?
 
-Start with **nebu** for rapid prototyping, then graduate to flowctl for production:
+Start with **nebu** for rapid prototyping, then adapt useful logic into a flowctl-compatible component if it needs a managed pipeline:
 
 1. **Learn proto-first development**: [BUILDING_PROTO_PROCESSORS.md](https://github.com/withObsrvr/nebu-processor-registry/blob/main/BUILDING_PROTO_PROCESSORS.md)
 2. **Build and test** your processor with nebu's Unix pipe model
 3. **Graduate to flowctl**: [GRADUATING_TO_FLOWCTL.md](https://github.com/withObsrvr/nebu-processor-registry/blob/main/docs/GRADUATING_TO_FLOWCTL.md)
 
-### Ready for Production?
+### Building a flowctl-compatible component
 
 Jump straight to one of the SDK quickstarts:
 
@@ -668,9 +667,9 @@ func handleEvent(ctx context.Context, event *flowctlv1.Event) error {
 }
 ```
 
-### Real Example: PostgreSQL Sink with Protobuf
+### Example: PostgreSQL Sink with Protobuf
 
-This example shows a production-ready PostgreSQL sink that:
+This example shows a PostgreSQL sink pattern that:
 - Uses `consumer.Run()` for zero-config setup
 - Parses protobuf events using `proto.Unmarshal()`
 - Uses JSONB for flexible querying

@@ -12,15 +12,14 @@ Welcome! This guide will help you understand flowctl and build your first pipeli
 
 ## What is flowctl?
 
-**flowctl is a pipeline orchestrator** - think of it as a conductor coordinating an orchestra of data processing components.
+**flowctl runs and observes a configured pipeline** by coordinating separate data-processing components.
 
 ### What flowctl Does
 
 ✅ **Starts and manages** your components (sources, processors, sinks)
 ✅ **Routes data** between components via gRPC streams
 ✅ **Monitors health** of all components with heartbeats
-✅ **Provides observability** with metrics and structured logging
-✅ **Handles failures** with automatic restarts and error handling
+✅ **Reports component health, run state, and delivery failures** through the control plane and logs
 
 ### What flowctl Doesn't Do
 
@@ -150,14 +149,16 @@ spec:
 
 ### Control Plane
 
-When you run `flowctl run pipeline.yaml`, flowctl starts an **embedded control plane**:
+By default, `flowctl run pipeline.yaml` starts an **embedded control plane**:
 
 - **Component Registry**: Components register themselves on startup
 - **Health Monitoring**: Regular heartbeat checks
 - **Stream Orchestration**: Routes data between components
-- **Metrics Collection**: Exposes Prometheus metrics
 
 Components connect to the control plane automatically when `ENABLE_FLOWCTL=true`.
+Flowctl does not automatically restart a failed run or own source checkpoints.
+Delivery failures fail the run and require an operator decision about retrying
+or resuming.
 
 ## Your First Pipeline
 
@@ -241,7 +242,7 @@ This starter pipeline uses real downloadable components, so it exercises the nor
 
 ## Building Real Components
 
-To build production-ready components, you'll use the **flowctl-sdk**.
+To build a component that can run under flowctl, use the **flowctl-sdk**.
 
 ### Quick Start: Clone the Demo
 
@@ -300,7 +301,6 @@ func main() {
 - ✅ gRPC server setup
 - ✅ Graceful shutdown
 - ✅ Structured logging
-- ✅ Metrics collection
 
 ### Building Your Component
 
@@ -438,14 +438,19 @@ spec:
       inputs: ["processor"]
 ```
 
-### Multiple Sources (Fan-In)
+### Multiple Sources (Fan-In — not supported by the primary runtime)
+
+This diagram and YAML are conceptual only. The primary process runtime does
+not combine multiple source streams into one processor. Use one source followed
+by a sequential processor chain, and fan out to sinks if needed.
 
 ```
 Source A ┬
 Source B ┴→ Processor → Sink
 ```
 
-**Use case:** Combine data from multiple sources
+**Conceptual use case:** Combine data from multiple sources. This topology is
+not currently runnable with the primary process runtime.
 
 ```yaml
 spec:
@@ -576,7 +581,7 @@ sinks:
 
 3. **Explore Configuration**: Read the [Configuration Guide](../../docs/configuration.md)
 
-4. **Advanced Patterns**: Check out `examples/dag-pipeline.yaml` for complex topologies
+4. **Topology limits**: See the [configuration guide](../../docs/configuration.md#unsupported-topology-examples) for supported and conceptual topologies
 
 ### Example Repositories
 

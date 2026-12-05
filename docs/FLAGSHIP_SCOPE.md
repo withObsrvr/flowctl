@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This document defines the current product scope for `flowctl` as the flagship orchestration layer for production Stellar data pipelines.
+This document records the intended product direction and current scope for `flowctl`. Statements under the primary user promise and future priorities describe goals; they are not claims that every capability is implemented today.
 
 Its purpose is to prevent scope drift and ensure we focus engineering effort on the runtime and operator experience that matter most.
 
@@ -10,7 +10,7 @@ Its purpose is to prevent scope drift and ensure we focus engineering effort on 
 
 ## 1. Product position
 
-`flowctl` is the **production orchestration and operations layer** for data pipeline components.
+`flowctl` is the pipeline definition, component launch, and operator visibility layer for data pipelines.
 
 It is responsible for:
 - pipeline definition
@@ -35,16 +35,27 @@ A user should be able to:
 3. run the pipeline
 4. observe component health and pipeline status
 5. inspect active and historical runs
-6. stop and restart safely
+6. stop a run cleanly and make the operator's retry/resume responsibility clear
 7. trust the runtime path being used
 
 Embedded mode should support persistence for run history, with an explicit ephemeral option for one-off local runs.
 
-The core experience should feel:
+The intended core experience should feel:
 - obvious
 - reliable
 - testable
 - production-oriented
+
+### Current limits to keep visible in product docs
+
+- The primary supported runtime is local process orchestration.
+- Process-mode pipelines support a sequential processor chain (or direct
+  source-to-sink delivery) and sink fan-out, not arbitrary DAG topologies.
+- A delivery failure fails the run. Flowctl does not automatically restart
+  runs or own source checkpoints; retry and replay decisions belong to the
+  operator and component configuration.
+- Container and deployment-generation paths are secondary and should not be
+  presented as equivalent to the primary process runtime.
 
 ---
 
