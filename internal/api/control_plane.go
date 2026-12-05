@@ -682,6 +682,28 @@ func (s *ControlPlaneServer) StopPipelineRun(ctx context.Context, req *flowctlpb
 	return stoppedRun, nil
 }
 
+// ListPipelineRunEvents returns committed lifecycle changes in cursor order.
+func (s *ControlPlaneServer) ListPipelineRunEvents(ctx context.Context, req *flowctlpb.ListPipelineRunEventsRequest) (*flowctlpb.ListPipelineRunEventsResponse, error) {
+	if s.storage == nil {
+		return nil, fmt.Errorf("storage not configured")
+	}
+	if req == nil {
+		return nil, fmt.Errorf("request is required")
+	}
+	if req.RunId == "" {
+		return nil, fmt.Errorf("run_id is required")
+	}
+	events, err := s.storage.ListPipelineRunEvents(ctx, req.RunId, req.AfterSequence, req.Limit)
+	if err != nil {
+		return nil, fmt.Errorf("list pipeline run events: %w", err)
+	}
+	response := &flowctlpb.ListPipelineRunEventsResponse{Events: make([]*flowctlpb.PipelineRunEvent, 0, len(events))}
+	for _, event := range events {
+		response.Events = append(response.Events, &flowctlpb.PipelineRunEvent{Sequence: event.Sequence, RunId: event.RunID, Type: event.Type, Status: event.Status, OccurredAt: timestamppb.New(event.OccurredAt), Error: event.Error})
+	}
+	return response, nil
+}
+
 // UpsertChunkRun implements the UpsertChunkRun RPC.
 func (s *ControlPlaneServer) UpsertChunkRun(ctx context.Context, req *flowctlpb.UpsertChunkRunRequest) (*flowctlpb.ChunkRun, error) {
 	if s.storage == nil {
@@ -889,6 +911,10 @@ func (w *ControlPlaneWrapper) ListPipelineRuns(ctx context.Context, req *flowctl
 
 func (w *ControlPlaneWrapper) StopPipelineRun(ctx context.Context, req *flowctlpb.StopPipelineRunRequest) (*flowctlpb.PipelineRun, error) {
 	return w.server.StopPipelineRun(ctx, req)
+}
+
+func (w *ControlPlaneWrapper) ListPipelineRunEvents(ctx context.Context, req *flowctlpb.ListPipelineRunEventsRequest) (*flowctlpb.ListPipelineRunEventsResponse, error) {
+	return w.server.ListPipelineRunEvents(ctx, req)
 }
 
 func (w *ControlPlaneWrapper) UpsertChunkRun(ctx context.Context, req *flowctlpb.UpsertChunkRunRequest) (*flowctlpb.ChunkRun, error) {

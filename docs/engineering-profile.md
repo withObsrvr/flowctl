@@ -49,7 +49,8 @@ a recorded supported-consumer range or deprecation policy yet — closing that i
 | Control plane gRPC API | `proto/control_plane.proto` (package `flowctl`) | unversioned | Components, SDK, `flowctl` subcommands | Live; package not version-qualified (GAP-7) |
 | Event envelope | `proto/common.proto` → `Event` | `schema_version` field, per-event | Sources, processors, sinks | Live; missing required fields (GAP-4) |
 | Component service contracts | `proto/source.proto`, `processor.proto`, `sink.proto` | unversioned | flowctl-sdk, all components | Live |
-| Embedded run-history store | `internal/storage/bolt.go` buckets `services`, `pipeline_runs`, `chunk_runs` | **no format version recorded** | `flowctl pipelines`, `chunks`, `status` | Live; upgrade-unsafe (GAP-8) |
+| Embedded run-history store | `internal/storage/bolt.go` schema metadata and buckets `services`, `pipeline_runs`, `chunk_runs`, `pipeline_run_events`, `pipeline_run_events_by_run` | format v3; v0 unversioned migration supported | `flowctl pipelines`, `chunks`, `status` | Live |
+| Pipeline run lifecycle events | `proto/control_plane.proto`, `internal/storage` | additive unversioned gRPC RPC; CLI record `flowctl.pipeline_run_event.v1` | CLI and future clients | Live; API package versioning remains under ADR 0002 |
 | Translated deployment output | `internal/translator`, `internal/generator` | tracks CLI version | docker-compose / local runners | Live |
 
 **Not owned by this repo:** the `stellar.v1.RawLedger` schema (see the
@@ -145,7 +146,7 @@ the register reads as a history rather than only a backlog.
 | GAP-5 | No contract owners or change classification; no ADR directory | VER-1, VER-3, VER-8, DOC-4 | 1 | **Closed** — owners in §2, ADRs in `docs/adr/`, classification in the PR template |
 | GAP-6 | Three disagreeing `apiVersion` validators; `flowctl run` accepted `v99` | VER-7 | 2 | **Closed** — `internal/apiversion`, with a test asserting the Go pattern matches the CUE schema |
 | GAP-7 | Proto package is `flowctl`, not `flowctl.v1`; no buf | DATA-5, VER-5, API-1 | 2 | **Partial** — `buf lint`/`buf breaking`/generated-code check in CI; rename deferred under [ADR 0002](adr/0002-defer-protobuf-package-versioning.md) |
-| GAP-8 | BoltDB store records no format version, so an upgrade cannot migrate | VER-7 | 3 | Open |
+| GAP-8 | BoltDB store records no format version, so an upgrade cannot migrate | VER-7 | 3 | **Closed** — schema v3, atomic migration from unversioned stores, future-version refusal; [ADR 0003](adr/0003-durable-run-events-and-store-versioning.md) |
 | GAP-9 | No control-character sanitisation of component-supplied strings | CLI-22, FC-5 | 2 | **Closed** — `internal/sanitize` for formatted values plus `sanitize.Message` at every command's control-plane ingress, fuzzed, and verified end-to-end against a service registered under a hostile name |
 | GAP-10 | Merge gate missing gofmt, staticcheck, govulncheck, secret scanning, `-race`, buf | §9 merge gate | 2 | **Closed** — found a real data race on its first run |
 | GAP-11 | Unsigned tags, no SBOM or provenance, non-reproducible builds | VER-12, SEC-10, BUILD-3 | 5 | **Partial** — `-trimpath`, commit-date stamping and `make verify-repro` done; signing and SBOM wired into the release workflow but unproven until the next tag |

@@ -2,6 +2,7 @@ package storage
 
 import (
 	"context"
+	"encoding/binary"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -33,6 +34,15 @@ var pipelineRunBucket = []byte("pipeline_runs")
 
 // chunkRunBucket is the name of the bucket where historical chunk run information is stored.
 var chunkRunBucket = []byte("chunk_runs")
+
+var metadataBucket = []byte("schema_metadata")
+var schemaVersionKey = []byte("format_version")
+var pipelineRunEventBucket = []byte("pipeline_run_events")
+var pipelineRunEventIndexBucket = []byte("pipeline_run_events_by_run")
+
+// CurrentSchemaVersion is the on-disk BoltDB format version. Version 1
+// represents the original unversioned layout; Open upgrades it atomically.
+const CurrentSchemaVersion uint64 = 3
 
 // BoltDBStorage implements the ServiceStorage interface using BoltDB
 type BoltDBStorage struct {
@@ -102,22 +112,10 @@ func (s *BoltDBStorage) Open() error {
 	}
 	s.db = db
 
-	// Initialize the buckets
-	err = s.db.Update(func(tx *bolt.Tx) error {
-		_, err := tx.CreateBucketIfNotExists(serviceBucket)
-		if err != nil {
-			return fmt.Errorf("failed to create services bucket: %w", err)
-		}
-		_, err = tx.CreateBucketIfNotExists(pipelineRunBucket)
-		if err != nil {
-			return fmt.Errorf("failed to create pipeline_runs bucket: %w", err)
-		}
-		_, err = tx.CreateBucketIfNotExists(chunkRunBucket)
-		if err != nil {
-			return fmt.Errorf("failed to create chunk_runs bucket: %w", err)
-		}
-		return nil
-	})
+	// Apply schema changes in a single transaction so an interrupted upgrade
+	// cannot leave the store half migrated. Existing unversioned databases are
+	// treated as version 0 and retain all existing records.
+	err = s.db.Update(func(tx *bolt.Tx) error { return migrateBoltSchema(tx) })
 	if err != nil {
 		// Close the database if initialization fails
 		s.db.Close()
@@ -125,6 +123,83 @@ func (s *BoltDBStorage) Open() error {
 	}
 
 	logger.Info("BoltDB database opened successfully")
+	return nil
+}
+
+func migrateBoltSchema(tx *bolt.Tx) error {
+	meta, err := tx.CreateBucketIfNotExists(metadataBucket)
+	if err != nil {
+		return fmt.Errorf("failed to create schema metadata bucket: %w", err)
+	}
+	var version uint64
+	if raw := meta.Get(schemaVersionKey); raw != nil {
+		if len(raw) != 8 {
+			return fmt.Errorf("invalid BoltDB schema version encoding")
+		}
+		for _, b := range raw {
+			version = version<<8 | uint64(b)
+		}
+	}
+	if version > CurrentSchemaVersion {
+		return fmt.Errorf("BoltDB schema version %d is newer than supported version %d", version, CurrentSchemaVersion)
+	}
+	for version < CurrentSchemaVersion {
+		switch version {
+		case 0:
+			for _, name := range [][]byte{serviceBucket, pipelineRunBucket, chunkRunBucket} {
+				if _, err := tx.CreateBucketIfNotExists(name); err != nil {
+					return fmt.Errorf("failed to create bucket %q: %w", name, err)
+				}
+			}
+			version = 1
+		case 1:
+			if _, err := tx.CreateBucketIfNotExists(pipelineRunEventBucket); err != nil {
+				return fmt.Errorf("failed to create pipeline_run_events bucket: %w", err)
+			}
+			version = 2
+		case 2:
+			if _, err := tx.CreateBucketIfNotExists(pipelineRunEventIndexBucket); err != nil {
+				return fmt.Errorf("failed to create pipeline_run_events_by_run bucket: %w", err)
+			}
+			if err := backfillPipelineRunEventIndex(tx); err != nil {
+				return fmt.Errorf("failed to index existing pipeline run events: %w", err)
+			}
+			version = 3
+		default:
+			return fmt.Errorf("no migration from BoltDB schema version %d", version)
+		}
+		encoded := make([]byte, 8)
+		binary.BigEndian.PutUint64(encoded, version)
+		if err := meta.Put(schemaVersionKey, encoded); err != nil {
+			return fmt.Errorf("failed to record BoltDB schema version: %w", err)
+		}
+	}
+	return nil
+}
+
+func backfillPipelineRunEventIndex(tx *bolt.Tx) error {
+	events := tx.Bucket(pipelineRunEventBucket)
+	index := tx.Bucket(pipelineRunEventIndexBucket)
+	if events == nil || index == nil {
+		return fmt.Errorf("pipeline run event buckets are missing")
+	}
+	cursor := events.Cursor()
+	for key, value := cursor.First(); key != nil; key, value = cursor.Next() {
+		if len(key) != 8 {
+			continue
+		}
+		var event PipelineRunEvent
+		if err := json.Unmarshal(value, &event); err != nil {
+			return fmt.Errorf("decode event sequence %d: %w", binary.BigEndian.Uint64(key), err)
+		}
+		runEvents, err := index.CreateBucketIfNotExists([]byte(event.RunID))
+		if err != nil {
+			return fmt.Errorf("create event index for run %q: %w", event.RunID, err)
+		}
+		if err := runEvents.Put(append([]byte(nil), key...), []byte{1}); err != nil {
+			return fmt.Errorf("index event sequence %d: %w", event.Sequence, err)
+		}
+	}
 	return nil
 }
 
@@ -380,8 +455,7 @@ func (s *BoltDBStorage) CreatePipelineRun(ctx context.Context, run *PipelineRunI
 		if err := b.Put(key, data); err != nil {
 			return fmt.Errorf("failed to store pipeline run: %w", err)
 		}
-
-		return nil
+		return appendPipelineRunEventTx(tx, run.Run, "created")
 	})
 }
 
@@ -407,6 +481,7 @@ func (s *BoltDBStorage) UpdatePipelineRun(ctx context.Context, runID string, upd
 			return fmt.Errorf("failed to unmarshal pipeline run: %w", err)
 		}
 
+		previousStatus, previousError := run.Run.Status, run.Run.Error
 		// Apply the updater function
 		if err := updater(&run); err != nil {
 			return err
@@ -422,9 +497,99 @@ func (s *BoltDBStorage) UpdatePipelineRun(ctx context.Context, runID string, upd
 		if err := b.Put(key, updatedData); err != nil {
 			return fmt.Errorf("failed to store updated pipeline run: %w", err)
 		}
-
+		if run.Run.Status != previousStatus {
+			if err := appendPipelineRunEventTx(tx, run.Run, "status_changed"); err != nil {
+				return err
+			}
+		} else if run.Run.Error != previousError && run.Run.Error != "" {
+			if err := appendPipelineRunEventTx(tx, run.Run, "error_recorded"); err != nil {
+				return err
+			}
+		}
 		return nil
 	})
+}
+
+func appendPipelineRunEventTx(tx *bolt.Tx, run *flowctlpb.PipelineRun, eventType string) error {
+	b := tx.Bucket(pipelineRunEventBucket)
+	if b == nil {
+		return fmt.Errorf("pipeline_run_events bucket not found")
+	}
+	index := tx.Bucket(pipelineRunEventIndexBucket)
+	if index == nil {
+		return fmt.Errorf("pipeline_run_events_by_run bucket not found")
+	}
+	seq, err := b.NextSequence()
+	if err != nil {
+		return fmt.Errorf("allocate pipeline run event sequence: %w", err)
+	}
+	event := PipelineRunEvent{Sequence: seq, RunID: run.GetRunId(), Type: eventType, Status: run.GetStatus(), OccurredAt: time.Now().UTC(), Error: run.GetError()}
+	data, err := json.Marshal(&event)
+	if err != nil {
+		return fmt.Errorf("marshal pipeline run event: %w", err)
+	}
+	key := make([]byte, 8)
+	binary.BigEndian.PutUint64(key, seq)
+	if err := b.Put(key, data); err != nil {
+		return err
+	}
+	runEvents, err := index.CreateBucketIfNotExists([]byte(run.GetRunId()))
+	if err != nil {
+		return fmt.Errorf("create event index for run %q: %w", run.GetRunId(), err)
+	}
+	if err := runEvents.Put(key, []byte{1}); err != nil {
+		return fmt.Errorf("index event sequence %d: %w", seq, err)
+	}
+	return nil
+}
+
+// ListPipelineRunEvents returns ordered events strictly after afterSequence.
+func (s *BoltDBStorage) ListPipelineRunEvents(ctx context.Context, runID string, afterSequence uint64, limit int32) ([]*PipelineRunEvent, error) {
+	events := make([]*PipelineRunEvent, 0)
+	if afterSequence == ^uint64(0) {
+		return events, nil
+	}
+	err := s.db.View(func(tx *bolt.Tx) error {
+		allEvents := tx.Bucket(pipelineRunEventBucket)
+		if allEvents == nil {
+			return fmt.Errorf("pipeline_run_events bucket not found")
+		}
+		b := allEvents
+		if runID != "" {
+			index := tx.Bucket(pipelineRunEventIndexBucket)
+			if index == nil {
+				return fmt.Errorf("pipeline_run_events_by_run bucket not found")
+			}
+			b = index.Bucket([]byte(runID))
+			if b == nil {
+				return nil
+			}
+		}
+		cursor := b.Cursor()
+		seek := make([]byte, 8)
+		binary.BigEndian.PutUint64(seek, afterSequence)
+		for k, v := cursor.Seek(seek); k != nil; k, v = cursor.Next() {
+			if len(k) != 8 || binary.BigEndian.Uint64(k) <= afterSequence {
+				continue
+			}
+			if runID != "" {
+				v = allEvents.Get(k)
+				if v == nil {
+					return fmt.Errorf("event sequence %d is missing from pipeline_run_events", binary.BigEndian.Uint64(k))
+				}
+			}
+			var event PipelineRunEvent
+			if err := json.Unmarshal(v, &event); err != nil {
+				return fmt.Errorf("unmarshal pipeline run event: %w", err)
+			}
+			events = append(events, &event)
+			if limit > 0 && int32(len(events)) >= limit {
+				break
+			}
+		}
+		return nil
+	})
+	return events, err
 }
 
 // GetPipelineRun retrieves a pipeline run by its ID

@@ -1218,6 +1218,195 @@ func (x *StopPipelineRunRequest) GetRunId() string {
 	return ""
 }
 
+// Durable pipeline-run lifecycle event. sequence is a resumable store-wide cursor.
+type PipelineRunEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Sequence      uint64                 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	RunId         string                 `protobuf:"bytes,2,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	Type          string                 `protobuf:"bytes,3,opt,name=type,proto3" json:"type,omitempty"`
+	Status        RunStatus              `protobuf:"varint,4,opt,name=status,proto3,enum=flowctl.RunStatus" json:"status,omitempty"`
+	OccurredAt    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
+	Error         string                 `protobuf:"bytes,6,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PipelineRunEvent) Reset() {
+	*x = PipelineRunEvent{}
+	mi := &file_proto_control_plane_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PipelineRunEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PipelineRunEvent) ProtoMessage() {}
+
+func (x *PipelineRunEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_control_plane_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PipelineRunEvent.ProtoReflect.Descriptor instead.
+func (*PipelineRunEvent) Descriptor() ([]byte, []int) {
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *PipelineRunEvent) GetSequence() uint64 {
+	if x != nil {
+		return x.Sequence
+	}
+	return 0
+}
+
+func (x *PipelineRunEvent) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *PipelineRunEvent) GetType() string {
+	if x != nil {
+		return x.Type
+	}
+	return ""
+}
+
+func (x *PipelineRunEvent) GetStatus() RunStatus {
+	if x != nil {
+		return x.Status
+	}
+	return RunStatus_RUN_STATUS_UNKNOWN
+}
+
+func (x *PipelineRunEvent) GetOccurredAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.OccurredAt
+	}
+	return nil
+}
+
+func (x *PipelineRunEvent) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
+type ListPipelineRunEventsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	RunId         string                 `protobuf:"bytes,1,opt,name=run_id,json=runId,proto3" json:"run_id,omitempty"`
+	AfterSequence uint64                 `protobuf:"varint,2,opt,name=after_sequence,json=afterSequence,proto3" json:"after_sequence,omitempty"`
+	Limit         int32                  `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPipelineRunEventsRequest) Reset() {
+	*x = ListPipelineRunEventsRequest{}
+	mi := &file_proto_control_plane_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPipelineRunEventsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPipelineRunEventsRequest) ProtoMessage() {}
+
+func (x *ListPipelineRunEventsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_control_plane_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPipelineRunEventsRequest.ProtoReflect.Descriptor instead.
+func (*ListPipelineRunEventsRequest) Descriptor() ([]byte, []int) {
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *ListPipelineRunEventsRequest) GetRunId() string {
+	if x != nil {
+		return x.RunId
+	}
+	return ""
+}
+
+func (x *ListPipelineRunEventsRequest) GetAfterSequence() uint64 {
+	if x != nil {
+		return x.AfterSequence
+	}
+	return 0
+}
+
+func (x *ListPipelineRunEventsRequest) GetLimit() int32 {
+	if x != nil {
+		return x.Limit
+	}
+	return 0
+}
+
+type ListPipelineRunEventsResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Events        []*PipelineRunEvent    `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPipelineRunEventsResponse) Reset() {
+	*x = ListPipelineRunEventsResponse{}
+	mi := &file_proto_control_plane_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPipelineRunEventsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPipelineRunEventsResponse) ProtoMessage() {}
+
+func (x *ListPipelineRunEventsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_proto_control_plane_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPipelineRunEventsResponse.ProtoReflect.Descriptor instead.
+func (*ListPipelineRunEventsResponse) Descriptor() ([]byte, []int) {
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *ListPipelineRunEventsResponse) GetEvents() []*PipelineRunEvent {
+	if x != nil {
+		return x.Events
+	}
+	return nil
+}
+
 // Historical chunk run record.
 type ChunkRun struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
@@ -1244,7 +1433,7 @@ type ChunkRun struct {
 
 func (x *ChunkRun) Reset() {
 	*x = ChunkRun{}
-	mi := &file_proto_control_plane_proto_msgTypes[14]
+	mi := &file_proto_control_plane_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1256,7 +1445,7 @@ func (x *ChunkRun) String() string {
 func (*ChunkRun) ProtoMessage() {}
 
 func (x *ChunkRun) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_control_plane_proto_msgTypes[14]
+	mi := &file_proto_control_plane_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1269,7 +1458,7 @@ func (x *ChunkRun) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChunkRun.ProtoReflect.Descriptor instead.
 func (*ChunkRun) Descriptor() ([]byte, []int) {
-	return file_proto_control_plane_proto_rawDescGZIP(), []int{14}
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ChunkRun) GetChunkId() string {
@@ -1401,7 +1590,7 @@ type UpsertChunkRunRequest struct {
 
 func (x *UpsertChunkRunRequest) Reset() {
 	*x = UpsertChunkRunRequest{}
-	mi := &file_proto_control_plane_proto_msgTypes[15]
+	mi := &file_proto_control_plane_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1413,7 +1602,7 @@ func (x *UpsertChunkRunRequest) String() string {
 func (*UpsertChunkRunRequest) ProtoMessage() {}
 
 func (x *UpsertChunkRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_control_plane_proto_msgTypes[15]
+	mi := &file_proto_control_plane_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1426,7 +1615,7 @@ func (x *UpsertChunkRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpsertChunkRunRequest.ProtoReflect.Descriptor instead.
 func (*UpsertChunkRunRequest) Descriptor() ([]byte, []int) {
-	return file_proto_control_plane_proto_rawDescGZIP(), []int{15}
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpsertChunkRunRequest) GetChunk() *ChunkRun {
@@ -1446,7 +1635,7 @@ type GetChunkRunRequest struct {
 
 func (x *GetChunkRunRequest) Reset() {
 	*x = GetChunkRunRequest{}
-	mi := &file_proto_control_plane_proto_msgTypes[16]
+	mi := &file_proto_control_plane_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +1647,7 @@ func (x *GetChunkRunRequest) String() string {
 func (*GetChunkRunRequest) ProtoMessage() {}
 
 func (x *GetChunkRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_control_plane_proto_msgTypes[16]
+	mi := &file_proto_control_plane_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +1660,7 @@ func (x *GetChunkRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetChunkRunRequest.ProtoReflect.Descriptor instead.
 func (*GetChunkRunRequest) Descriptor() ([]byte, []int) {
-	return file_proto_control_plane_proto_rawDescGZIP(), []int{16}
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetChunkRunRequest) GetChunkId() string {
@@ -1494,7 +1683,7 @@ type ListChunkRunsRequest struct {
 
 func (x *ListChunkRunsRequest) Reset() {
 	*x = ListChunkRunsRequest{}
-	mi := &file_proto_control_plane_proto_msgTypes[17]
+	mi := &file_proto_control_plane_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1506,7 +1695,7 @@ func (x *ListChunkRunsRequest) String() string {
 func (*ListChunkRunsRequest) ProtoMessage() {}
 
 func (x *ListChunkRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_control_plane_proto_msgTypes[17]
+	mi := &file_proto_control_plane_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1519,7 +1708,7 @@ func (x *ListChunkRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChunkRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListChunkRunsRequest) Descriptor() ([]byte, []int) {
-	return file_proto_control_plane_proto_rawDescGZIP(), []int{17}
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListChunkRunsRequest) GetPipelineRunId() string {
@@ -1560,7 +1749,7 @@ type ListChunkRunsResponse struct {
 
 func (x *ListChunkRunsResponse) Reset() {
 	*x = ListChunkRunsResponse{}
-	mi := &file_proto_control_plane_proto_msgTypes[18]
+	mi := &file_proto_control_plane_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1572,7 +1761,7 @@ func (x *ListChunkRunsResponse) String() string {
 func (*ListChunkRunsResponse) ProtoMessage() {}
 
 func (x *ListChunkRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_proto_control_plane_proto_msgTypes[18]
+	mi := &file_proto_control_plane_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1585,7 +1774,7 @@ func (x *ListChunkRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListChunkRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListChunkRunsResponse) Descriptor() ([]byte, []int) {
-	return file_proto_control_plane_proto_rawDescGZIP(), []int{18}
+	return file_proto_control_plane_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListChunkRunsResponse) GetChunks() []*ChunkRun {
@@ -1695,7 +1884,21 @@ const file_proto_control_plane_proto_rawDesc = "" +
 	"\x18ListPipelineRunsResponse\x12(\n" +
 	"\x04runs\x18\x01 \x03(\v2\x14.flowctl.PipelineRunR\x04runs\"/\n" +
 	"\x16StopPipelineRunRequest\x12\x15\n" +
-	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xc7\a\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\"\xd8\x01\n" +
+	"\x10PipelineRunEvent\x12\x1a\n" +
+	"\bsequence\x18\x01 \x01(\x04R\bsequence\x12\x15\n" +
+	"\x06run_id\x18\x02 \x01(\tR\x05runId\x12\x12\n" +
+	"\x04type\x18\x03 \x01(\tR\x04type\x12*\n" +
+	"\x06status\x18\x04 \x01(\x0e2\x12.flowctl.RunStatusR\x06status\x12;\n" +
+	"\voccurred_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"occurredAt\x12\x14\n" +
+	"\x05error\x18\x06 \x01(\tR\x05error\"r\n" +
+	"\x1cListPipelineRunEventsRequest\x12\x15\n" +
+	"\x06run_id\x18\x01 \x01(\tR\x05runId\x12%\n" +
+	"\x0eafter_sequence\x18\x02 \x01(\x04R\rafterSequence\x12\x14\n" +
+	"\x05limit\x18\x03 \x01(\x05R\x05limit\"R\n" +
+	"\x1dListPipelineRunEventsResponse\x121\n" +
+	"\x06events\x18\x01 \x03(\v2\x19.flowctl.PipelineRunEventR\x06events\"\xc7\a\n" +
 	"\bChunkRun\x12\x19\n" +
 	"\bchunk_id\x18\x01 \x01(\tR\achunkId\x12&\n" +
 	"\x0fpipeline_run_id\x18\x02 \x01(\tR\rpipelineRunId\x12!\n" +
@@ -1769,7 +1972,7 @@ const file_proto_control_plane_proto_rawDesc = "" +
 	"\"FAILURE_CLASS_NON_RETRYABLE_SCHEMA\x10\x03\x12\x1e\n" +
 	"\x1aFAILURE_CLASS_VERIFICATION\x10\x04\x12!\n" +
 	"\x1dFAILURE_CLASS_ALLOCATION_LOST\x10\x05\x12\x15\n" +
-	"\x11FAILURE_CLASS_OOM\x10\x062\xe5\x06\n" +
+	"\x11FAILURE_CLASS_OOM\x10\x062\xcd\a\n" +
 	"\fControlPlane\x12:\n" +
 	"\bRegister\x12\x14.flowctl.ServiceInfo\x1a\x18.flowctl.RegistrationAck\x12>\n" +
 	"\tHeartbeat\x12\x19.flowctl.ServiceHeartbeat\x1a\x16.google.protobuf.Empty\x12@\n" +
@@ -1779,7 +1982,8 @@ const file_proto_control_plane_proto_rawDesc = "" +
 	"\x11UpdatePipelineRun\x12!.flowctl.UpdatePipelineRunRequest\x1a\x14.flowctl.PipelineRun\x12F\n" +
 	"\x0eGetPipelineRun\x12\x1e.flowctl.GetPipelineRunRequest\x1a\x14.flowctl.PipelineRun\x12W\n" +
 	"\x10ListPipelineRuns\x12 .flowctl.ListPipelineRunsRequest\x1a!.flowctl.ListPipelineRunsResponse\x12H\n" +
-	"\x0fStopPipelineRun\x12\x1f.flowctl.StopPipelineRunRequest\x1a\x14.flowctl.PipelineRun\x12C\n" +
+	"\x0fStopPipelineRun\x12\x1f.flowctl.StopPipelineRunRequest\x1a\x14.flowctl.PipelineRun\x12f\n" +
+	"\x15ListPipelineRunEvents\x12%.flowctl.ListPipelineRunEventsRequest\x1a&.flowctl.ListPipelineRunEventsResponse\x12C\n" +
 	"\x0eUpsertChunkRun\x12\x1e.flowctl.UpsertChunkRunRequest\x1a\x11.flowctl.ChunkRun\x12=\n" +
 	"\vGetChunkRun\x12\x1b.flowctl.GetChunkRunRequest\x1a\x11.flowctl.ChunkRun\x12N\n" +
 	"\rListChunkRuns\x12\x1d.flowctl.ListChunkRunsRequest\x1a\x1e.flowctl.ListChunkRunsResponseB/Z-github.com/withobsrvr/flowctl/proto;flowctlpbb\x06proto3"
@@ -1797,102 +2001,110 @@ func file_proto_control_plane_proto_rawDescGZIP() []byte {
 }
 
 var file_proto_control_plane_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_proto_control_plane_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
+var file_proto_control_plane_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_proto_control_plane_proto_goTypes = []any{
-	(ServiceType)(0),                 // 0: flowctl.ServiceType
-	(RunStatus)(0),                   // 1: flowctl.RunStatus
-	(ChunkStatus)(0),                 // 2: flowctl.ChunkStatus
-	(FailureClass)(0),                // 3: flowctl.FailureClass
-	(*ServiceInfo)(nil),              // 4: flowctl.ServiceInfo
-	(*RegistrationAck)(nil),          // 5: flowctl.RegistrationAck
-	(*ServiceHeartbeat)(nil),         // 6: flowctl.ServiceHeartbeat
-	(*ServiceStatus)(nil),            // 7: flowctl.ServiceStatus
-	(*ServiceList)(nil),              // 8: flowctl.ServiceList
-	(*RunMetrics)(nil),               // 9: flowctl.RunMetrics
-	(*ComponentMetrics)(nil),         // 10: flowctl.ComponentMetrics
-	(*PipelineRun)(nil),              // 11: flowctl.PipelineRun
-	(*CreatePipelineRunRequest)(nil), // 12: flowctl.CreatePipelineRunRequest
-	(*UpdatePipelineRunRequest)(nil), // 13: flowctl.UpdatePipelineRunRequest
-	(*GetPipelineRunRequest)(nil),    // 14: flowctl.GetPipelineRunRequest
-	(*ListPipelineRunsRequest)(nil),  // 15: flowctl.ListPipelineRunsRequest
-	(*ListPipelineRunsResponse)(nil), // 16: flowctl.ListPipelineRunsResponse
-	(*StopPipelineRunRequest)(nil),   // 17: flowctl.StopPipelineRunRequest
-	(*ChunkRun)(nil),                 // 18: flowctl.ChunkRun
-	(*UpsertChunkRunRequest)(nil),    // 19: flowctl.UpsertChunkRunRequest
-	(*GetChunkRunRequest)(nil),       // 20: flowctl.GetChunkRunRequest
-	(*ListChunkRunsRequest)(nil),     // 21: flowctl.ListChunkRunsRequest
-	(*ListChunkRunsResponse)(nil),    // 22: flowctl.ListChunkRunsResponse
-	nil,                              // 23: flowctl.ServiceInfo.MetadataEntry
-	nil,                              // 24: flowctl.RegistrationAck.ConnectionInfoEntry
-	nil,                              // 25: flowctl.ServiceHeartbeat.MetricsEntry
-	nil,                              // 26: flowctl.ServiceStatus.MetricsEntry
-	nil,                              // 27: flowctl.RunMetrics.ComponentMetricsEntry
-	nil,                              // 28: flowctl.ChunkRun.RowCountsEntry
-	nil,                              // 29: flowctl.ChunkRun.VerificationEntry
-	nil,                              // 30: flowctl.ChunkRun.MetadataEntry
-	(*timestamppb.Timestamp)(nil),    // 31: google.protobuf.Timestamp
-	(*emptypb.Empty)(nil),            // 32: google.protobuf.Empty
+	(ServiceType)(0),                      // 0: flowctl.ServiceType
+	(RunStatus)(0),                        // 1: flowctl.RunStatus
+	(ChunkStatus)(0),                      // 2: flowctl.ChunkStatus
+	(FailureClass)(0),                     // 3: flowctl.FailureClass
+	(*ServiceInfo)(nil),                   // 4: flowctl.ServiceInfo
+	(*RegistrationAck)(nil),               // 5: flowctl.RegistrationAck
+	(*ServiceHeartbeat)(nil),              // 6: flowctl.ServiceHeartbeat
+	(*ServiceStatus)(nil),                 // 7: flowctl.ServiceStatus
+	(*ServiceList)(nil),                   // 8: flowctl.ServiceList
+	(*RunMetrics)(nil),                    // 9: flowctl.RunMetrics
+	(*ComponentMetrics)(nil),              // 10: flowctl.ComponentMetrics
+	(*PipelineRun)(nil),                   // 11: flowctl.PipelineRun
+	(*CreatePipelineRunRequest)(nil),      // 12: flowctl.CreatePipelineRunRequest
+	(*UpdatePipelineRunRequest)(nil),      // 13: flowctl.UpdatePipelineRunRequest
+	(*GetPipelineRunRequest)(nil),         // 14: flowctl.GetPipelineRunRequest
+	(*ListPipelineRunsRequest)(nil),       // 15: flowctl.ListPipelineRunsRequest
+	(*ListPipelineRunsResponse)(nil),      // 16: flowctl.ListPipelineRunsResponse
+	(*StopPipelineRunRequest)(nil),        // 17: flowctl.StopPipelineRunRequest
+	(*PipelineRunEvent)(nil),              // 18: flowctl.PipelineRunEvent
+	(*ListPipelineRunEventsRequest)(nil),  // 19: flowctl.ListPipelineRunEventsRequest
+	(*ListPipelineRunEventsResponse)(nil), // 20: flowctl.ListPipelineRunEventsResponse
+	(*ChunkRun)(nil),                      // 21: flowctl.ChunkRun
+	(*UpsertChunkRunRequest)(nil),         // 22: flowctl.UpsertChunkRunRequest
+	(*GetChunkRunRequest)(nil),            // 23: flowctl.GetChunkRunRequest
+	(*ListChunkRunsRequest)(nil),          // 24: flowctl.ListChunkRunsRequest
+	(*ListChunkRunsResponse)(nil),         // 25: flowctl.ListChunkRunsResponse
+	nil,                                   // 26: flowctl.ServiceInfo.MetadataEntry
+	nil,                                   // 27: flowctl.RegistrationAck.ConnectionInfoEntry
+	nil,                                   // 28: flowctl.ServiceHeartbeat.MetricsEntry
+	nil,                                   // 29: flowctl.ServiceStatus.MetricsEntry
+	nil,                                   // 30: flowctl.RunMetrics.ComponentMetricsEntry
+	nil,                                   // 31: flowctl.ChunkRun.RowCountsEntry
+	nil,                                   // 32: flowctl.ChunkRun.VerificationEntry
+	nil,                                   // 33: flowctl.ChunkRun.MetadataEntry
+	(*timestamppb.Timestamp)(nil),         // 34: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),                 // 35: google.protobuf.Empty
 }
 var file_proto_control_plane_proto_depIdxs = []int32{
 	0,  // 0: flowctl.ServiceInfo.service_type:type_name -> flowctl.ServiceType
-	23, // 1: flowctl.ServiceInfo.metadata:type_name -> flowctl.ServiceInfo.MetadataEntry
-	24, // 2: flowctl.RegistrationAck.connection_info:type_name -> flowctl.RegistrationAck.ConnectionInfoEntry
-	31, // 3: flowctl.ServiceHeartbeat.timestamp:type_name -> google.protobuf.Timestamp
-	25, // 4: flowctl.ServiceHeartbeat.metrics:type_name -> flowctl.ServiceHeartbeat.MetricsEntry
+	26, // 1: flowctl.ServiceInfo.metadata:type_name -> flowctl.ServiceInfo.MetadataEntry
+	27, // 2: flowctl.RegistrationAck.connection_info:type_name -> flowctl.RegistrationAck.ConnectionInfoEntry
+	34, // 3: flowctl.ServiceHeartbeat.timestamp:type_name -> google.protobuf.Timestamp
+	28, // 4: flowctl.ServiceHeartbeat.metrics:type_name -> flowctl.ServiceHeartbeat.MetricsEntry
 	0,  // 5: flowctl.ServiceStatus.service_type:type_name -> flowctl.ServiceType
-	31, // 6: flowctl.ServiceStatus.last_heartbeat:type_name -> google.protobuf.Timestamp
-	26, // 7: flowctl.ServiceStatus.metrics:type_name -> flowctl.ServiceStatus.MetricsEntry
+	34, // 6: flowctl.ServiceStatus.last_heartbeat:type_name -> google.protobuf.Timestamp
+	29, // 7: flowctl.ServiceStatus.metrics:type_name -> flowctl.ServiceStatus.MetricsEntry
 	7,  // 8: flowctl.ServiceList.services:type_name -> flowctl.ServiceStatus
-	27, // 9: flowctl.RunMetrics.component_metrics:type_name -> flowctl.RunMetrics.ComponentMetricsEntry
+	30, // 9: flowctl.RunMetrics.component_metrics:type_name -> flowctl.RunMetrics.ComponentMetricsEntry
 	1,  // 10: flowctl.PipelineRun.status:type_name -> flowctl.RunStatus
-	31, // 11: flowctl.PipelineRun.start_time:type_name -> google.protobuf.Timestamp
-	31, // 12: flowctl.PipelineRun.end_time:type_name -> google.protobuf.Timestamp
+	34, // 11: flowctl.PipelineRun.start_time:type_name -> google.protobuf.Timestamp
+	34, // 12: flowctl.PipelineRun.end_time:type_name -> google.protobuf.Timestamp
 	9,  // 13: flowctl.PipelineRun.metrics:type_name -> flowctl.RunMetrics
 	1,  // 14: flowctl.UpdatePipelineRunRequest.status:type_name -> flowctl.RunStatus
 	9,  // 15: flowctl.UpdatePipelineRunRequest.metrics:type_name -> flowctl.RunMetrics
 	1,  // 16: flowctl.ListPipelineRunsRequest.status:type_name -> flowctl.RunStatus
 	11, // 17: flowctl.ListPipelineRunsResponse.runs:type_name -> flowctl.PipelineRun
-	2,  // 18: flowctl.ChunkRun.status:type_name -> flowctl.ChunkStatus
-	3,  // 19: flowctl.ChunkRun.failure_class:type_name -> flowctl.FailureClass
-	31, // 20: flowctl.ChunkRun.started_at:type_name -> google.protobuf.Timestamp
-	31, // 21: flowctl.ChunkRun.completed_at:type_name -> google.protobuf.Timestamp
-	31, // 22: flowctl.ChunkRun.verified_at:type_name -> google.protobuf.Timestamp
-	28, // 23: flowctl.ChunkRun.row_counts:type_name -> flowctl.ChunkRun.RowCountsEntry
-	29, // 24: flowctl.ChunkRun.verification:type_name -> flowctl.ChunkRun.VerificationEntry
-	30, // 25: flowctl.ChunkRun.metadata:type_name -> flowctl.ChunkRun.MetadataEntry
-	18, // 26: flowctl.UpsertChunkRunRequest.chunk:type_name -> flowctl.ChunkRun
-	2,  // 27: flowctl.ListChunkRunsRequest.status:type_name -> flowctl.ChunkStatus
-	18, // 28: flowctl.ListChunkRunsResponse.chunks:type_name -> flowctl.ChunkRun
-	10, // 29: flowctl.RunMetrics.ComponentMetricsEntry.value:type_name -> flowctl.ComponentMetrics
-	4,  // 30: flowctl.ControlPlane.Register:input_type -> flowctl.ServiceInfo
-	6,  // 31: flowctl.ControlPlane.Heartbeat:input_type -> flowctl.ServiceHeartbeat
-	4,  // 32: flowctl.ControlPlane.GetServiceStatus:input_type -> flowctl.ServiceInfo
-	32, // 33: flowctl.ControlPlane.ListServices:input_type -> google.protobuf.Empty
-	12, // 34: flowctl.ControlPlane.CreatePipelineRun:input_type -> flowctl.CreatePipelineRunRequest
-	13, // 35: flowctl.ControlPlane.UpdatePipelineRun:input_type -> flowctl.UpdatePipelineRunRequest
-	14, // 36: flowctl.ControlPlane.GetPipelineRun:input_type -> flowctl.GetPipelineRunRequest
-	15, // 37: flowctl.ControlPlane.ListPipelineRuns:input_type -> flowctl.ListPipelineRunsRequest
-	17, // 38: flowctl.ControlPlane.StopPipelineRun:input_type -> flowctl.StopPipelineRunRequest
-	19, // 39: flowctl.ControlPlane.UpsertChunkRun:input_type -> flowctl.UpsertChunkRunRequest
-	20, // 40: flowctl.ControlPlane.GetChunkRun:input_type -> flowctl.GetChunkRunRequest
-	21, // 41: flowctl.ControlPlane.ListChunkRuns:input_type -> flowctl.ListChunkRunsRequest
-	5,  // 42: flowctl.ControlPlane.Register:output_type -> flowctl.RegistrationAck
-	32, // 43: flowctl.ControlPlane.Heartbeat:output_type -> google.protobuf.Empty
-	7,  // 44: flowctl.ControlPlane.GetServiceStatus:output_type -> flowctl.ServiceStatus
-	8,  // 45: flowctl.ControlPlane.ListServices:output_type -> flowctl.ServiceList
-	11, // 46: flowctl.ControlPlane.CreatePipelineRun:output_type -> flowctl.PipelineRun
-	11, // 47: flowctl.ControlPlane.UpdatePipelineRun:output_type -> flowctl.PipelineRun
-	11, // 48: flowctl.ControlPlane.GetPipelineRun:output_type -> flowctl.PipelineRun
-	16, // 49: flowctl.ControlPlane.ListPipelineRuns:output_type -> flowctl.ListPipelineRunsResponse
-	11, // 50: flowctl.ControlPlane.StopPipelineRun:output_type -> flowctl.PipelineRun
-	18, // 51: flowctl.ControlPlane.UpsertChunkRun:output_type -> flowctl.ChunkRun
-	18, // 52: flowctl.ControlPlane.GetChunkRun:output_type -> flowctl.ChunkRun
-	22, // 53: flowctl.ControlPlane.ListChunkRuns:output_type -> flowctl.ListChunkRunsResponse
-	42, // [42:54] is the sub-list for method output_type
-	30, // [30:42] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	1,  // 18: flowctl.PipelineRunEvent.status:type_name -> flowctl.RunStatus
+	34, // 19: flowctl.PipelineRunEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	18, // 20: flowctl.ListPipelineRunEventsResponse.events:type_name -> flowctl.PipelineRunEvent
+	2,  // 21: flowctl.ChunkRun.status:type_name -> flowctl.ChunkStatus
+	3,  // 22: flowctl.ChunkRun.failure_class:type_name -> flowctl.FailureClass
+	34, // 23: flowctl.ChunkRun.started_at:type_name -> google.protobuf.Timestamp
+	34, // 24: flowctl.ChunkRun.completed_at:type_name -> google.protobuf.Timestamp
+	34, // 25: flowctl.ChunkRun.verified_at:type_name -> google.protobuf.Timestamp
+	31, // 26: flowctl.ChunkRun.row_counts:type_name -> flowctl.ChunkRun.RowCountsEntry
+	32, // 27: flowctl.ChunkRun.verification:type_name -> flowctl.ChunkRun.VerificationEntry
+	33, // 28: flowctl.ChunkRun.metadata:type_name -> flowctl.ChunkRun.MetadataEntry
+	21, // 29: flowctl.UpsertChunkRunRequest.chunk:type_name -> flowctl.ChunkRun
+	2,  // 30: flowctl.ListChunkRunsRequest.status:type_name -> flowctl.ChunkStatus
+	21, // 31: flowctl.ListChunkRunsResponse.chunks:type_name -> flowctl.ChunkRun
+	10, // 32: flowctl.RunMetrics.ComponentMetricsEntry.value:type_name -> flowctl.ComponentMetrics
+	4,  // 33: flowctl.ControlPlane.Register:input_type -> flowctl.ServiceInfo
+	6,  // 34: flowctl.ControlPlane.Heartbeat:input_type -> flowctl.ServiceHeartbeat
+	4,  // 35: flowctl.ControlPlane.GetServiceStatus:input_type -> flowctl.ServiceInfo
+	35, // 36: flowctl.ControlPlane.ListServices:input_type -> google.protobuf.Empty
+	12, // 37: flowctl.ControlPlane.CreatePipelineRun:input_type -> flowctl.CreatePipelineRunRequest
+	13, // 38: flowctl.ControlPlane.UpdatePipelineRun:input_type -> flowctl.UpdatePipelineRunRequest
+	14, // 39: flowctl.ControlPlane.GetPipelineRun:input_type -> flowctl.GetPipelineRunRequest
+	15, // 40: flowctl.ControlPlane.ListPipelineRuns:input_type -> flowctl.ListPipelineRunsRequest
+	17, // 41: flowctl.ControlPlane.StopPipelineRun:input_type -> flowctl.StopPipelineRunRequest
+	19, // 42: flowctl.ControlPlane.ListPipelineRunEvents:input_type -> flowctl.ListPipelineRunEventsRequest
+	22, // 43: flowctl.ControlPlane.UpsertChunkRun:input_type -> flowctl.UpsertChunkRunRequest
+	23, // 44: flowctl.ControlPlane.GetChunkRun:input_type -> flowctl.GetChunkRunRequest
+	24, // 45: flowctl.ControlPlane.ListChunkRuns:input_type -> flowctl.ListChunkRunsRequest
+	5,  // 46: flowctl.ControlPlane.Register:output_type -> flowctl.RegistrationAck
+	35, // 47: flowctl.ControlPlane.Heartbeat:output_type -> google.protobuf.Empty
+	7,  // 48: flowctl.ControlPlane.GetServiceStatus:output_type -> flowctl.ServiceStatus
+	8,  // 49: flowctl.ControlPlane.ListServices:output_type -> flowctl.ServiceList
+	11, // 50: flowctl.ControlPlane.CreatePipelineRun:output_type -> flowctl.PipelineRun
+	11, // 51: flowctl.ControlPlane.UpdatePipelineRun:output_type -> flowctl.PipelineRun
+	11, // 52: flowctl.ControlPlane.GetPipelineRun:output_type -> flowctl.PipelineRun
+	16, // 53: flowctl.ControlPlane.ListPipelineRuns:output_type -> flowctl.ListPipelineRunsResponse
+	11, // 54: flowctl.ControlPlane.StopPipelineRun:output_type -> flowctl.PipelineRun
+	20, // 55: flowctl.ControlPlane.ListPipelineRunEvents:output_type -> flowctl.ListPipelineRunEventsResponse
+	21, // 56: flowctl.ControlPlane.UpsertChunkRun:output_type -> flowctl.ChunkRun
+	21, // 57: flowctl.ControlPlane.GetChunkRun:output_type -> flowctl.ChunkRun
+	25, // 58: flowctl.ControlPlane.ListChunkRuns:output_type -> flowctl.ListChunkRunsResponse
+	46, // [46:59] is the sub-list for method output_type
+	33, // [33:46] is the sub-list for method input_type
+	33, // [33:33] is the sub-list for extension type_name
+	33, // [33:33] is the sub-list for extension extendee
+	0,  // [0:33] is the sub-list for field type_name
 }
 
 func init() { file_proto_control_plane_proto_init() }
@@ -1906,7 +2118,7 @@ func file_proto_control_plane_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_proto_control_plane_proto_rawDesc), len(file_proto_control_plane_proto_rawDesc)),
 			NumEnums:      4,
-			NumMessages:   27,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

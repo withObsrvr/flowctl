@@ -102,8 +102,15 @@ flowctl run stellar-pipeline.yaml
 flowctl status
 flowctl pipelines active
 flowctl pipelines run-info <run-id>
+flowctl pipelines wait <run-id> --for terminal --timeout 10m
+flowctl pipelines events <run-id> --follow --output ndjson
 flowctl pipelines stop <run-id>
 ```
+
+`pipelines wait` returns the final observed run record and exits with code 6 if
+its timeout expires. `pipelines events` reads committed lifecycle changes; its
+sequence cursor can be resumed with `--after`, and `--follow` polls until the
+command is interrupted. Lifecycle events are stored atomically with run state.
 
 `flowctl run` waits for delivery to complete or for an operator to stop it. A
 bounded run completes successfully only after every edge closes and each sink

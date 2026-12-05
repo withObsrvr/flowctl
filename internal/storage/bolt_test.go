@@ -2,12 +2,15 @@ package storage
 
 import (
 	"context"
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	flowctlv1 "github.com/withObsrvr/flow-proto/go/gen/flowctl/v1"
+	flowctlpb "github.com/withobsrvr/flowctl/proto"
+	bolt "go.etcd.io/bbolt"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -35,6 +38,135 @@ func setupTestStorage(t *testing.T) (*BoltDBStorage, func()) {
 	}
 
 	return storage, cleanup
+}
+
+func TestBoltDBStorage_MigratesLegacyStoreAndPersistsRunEvents(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "legacy.db")
+	db, err := bolt.Open(path, 0600, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Update(func(tx *bolt.Tx) error {
+		for _, name := range [][]byte{serviceBucket, pipelineRunBucket, chunkRunBucket} {
+			b, err := tx.CreateBucket(name)
+			if err != nil {
+				return err
+			}
+			if string(name) == "services" {
+				if err := b.Put([]byte("sentinel"), []byte("kept")); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store := NewBoltDBStorage(&BoltOptions{Path: path})
+	if err := store.Open(); err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.db.View(func(tx *bolt.Tx) error {
+		if got := string(tx.Bucket(serviceBucket).Get([]byte("sentinel"))); got != "kept" {
+			t.Fatalf("legacy data = %q", got)
+		}
+		if tx.Bucket(pipelineRunEventBucket) == nil {
+			t.Fatal("event bucket was not migrated")
+		}
+		if got := binary.BigEndian.Uint64(tx.Bucket(metadataBucket).Get(schemaVersionKey)); got != CurrentSchemaVersion {
+			t.Fatalf("schema version = %d", got)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	ctx := context.Background()
+	run := &flowctlpb.PipelineRun{RunId: "run-1", PipelineName: "test", Status: flowctlpb.RunStatus_RUN_STATUS_STARTING}
+	if err := store.CreatePipelineRun(ctx, &PipelineRunInfo{Run: run}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdatePipelineRun(ctx, run.RunId, func(info *PipelineRunInfo) error {
+		info.Run.Status = flowctlpb.RunStatus_RUN_STATUS_RUNNING
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdatePipelineRun(ctx, run.RunId, func(info *PipelineRunInfo) error {
+		info.Run.Metrics = &flowctlpb.RunMetrics{EventsProcessed: 10}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	events, err := store.ListPipelineRunEvents(ctx, run.RunId, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 || events[0].Type != "created" || events[1].Type != "status_changed" {
+		t.Fatalf("unexpected lifecycle events: %#v", events)
+	}
+	if events[1].Sequence <= events[0].Sequence {
+		t.Fatalf("event cursor did not advance: %d then %d", events[0].Sequence, events[1].Sequence)
+	}
+}
+
+func TestBoltDBStorage_MigratesV2EventIndex(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v2.db")
+	ctx := context.Background()
+	store := NewBoltDBStorage(&BoltOptions{Path: path})
+	if err := store.Open(); err != nil {
+		t.Fatal(err)
+	}
+	run := &flowctlpb.PipelineRun{RunId: "indexed-run", PipelineName: "index", Status: flowctlpb.RunStatus_RUN_STATUS_STARTING}
+	if err := store.CreatePipelineRun(ctx, &PipelineRunInfo{Run: run}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdatePipelineRun(ctx, run.RunId, func(info *PipelineRunInfo) error {
+		info.Run.Status = flowctlpb.RunStatus_RUN_STATUS_RUNNING
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := bolt.Open(path, 0600, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Update(func(tx *bolt.Tx) error {
+		if err := tx.DeleteBucket(pipelineRunEventIndexBucket); err != nil {
+			return err
+		}
+		version := make([]byte, 8)
+		binary.BigEndian.PutUint64(version, 2)
+		return tx.Bucket(metadataBucket).Put(schemaVersionKey, version)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store = NewBoltDBStorage(&BoltOptions{Path: path})
+	if err := store.Open(); err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	events, err := store.ListPipelineRunEvents(ctx, run.RunId, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 || events[0].Type != "created" || events[1].Type != "status_changed" {
+		t.Fatalf("v2 event history was not indexed: %#v", events)
+	}
 }
 
 func createTestService(id string) *ServiceInfo {

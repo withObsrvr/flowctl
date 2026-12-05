@@ -3,6 +3,7 @@ package storage
 import (
 	"context"
 	"sync"
+	"time"
 
 	"github.com/withobsrvr/flowctl/internal/utils/logger"
 	flowctlpb "github.com/withobsrvr/flowctl/proto"
@@ -11,10 +12,12 @@ import (
 
 // MemoryStorage is an in-memory implementation of ServiceStorage for testing
 type MemoryStorage struct {
-	mu           sync.RWMutex
-	services     map[string]*ServiceInfo
-	pipelineRuns map[string]*PipelineRunInfo
-	chunkRuns    map[string]*ChunkRunInfo
+	mu                sync.RWMutex
+	services          map[string]*ServiceInfo
+	pipelineRuns      map[string]*PipelineRunInfo
+	chunkRuns         map[string]*ChunkRunInfo
+	pipelineRunEvents []*PipelineRunEvent
+	eventSequence     uint64
 }
 
 // NewMemoryStorage creates a new in-memory storage for testing
@@ -170,6 +173,7 @@ func (s *MemoryStorage) CreatePipelineRun(ctx context.Context, run *PipelineRunI
 
 	logger.Debug("Creating pipeline run in memory", zap.String("run_id", run.Run.RunId))
 	s.pipelineRuns[run.Run.RunId] = run
+	s.appendRunEvent(run.Run, "created")
 	return nil
 }
 
@@ -183,7 +187,38 @@ func (s *MemoryStorage) UpdatePipelineRun(ctx context.Context, runID string, upd
 		return ErrPipelineRunNotFound{RunID: runID}
 	}
 
-	return updater(run)
+	previousStatus, previousError := run.Run.Status, run.Run.Error
+	if err := updater(run); err != nil {
+		return err
+	}
+	if run.Run.Status != previousStatus {
+		s.appendRunEvent(run.Run, "status_changed")
+	} else if run.Run.Error != previousError && run.Run.Error != "" {
+		s.appendRunEvent(run.Run, "error_recorded")
+	}
+	return nil
+}
+
+func (s *MemoryStorage) appendRunEvent(run *flowctlpb.PipelineRun, eventType string) {
+	s.eventSequence++
+	s.pipelineRunEvents = append(s.pipelineRunEvents, &PipelineRunEvent{Sequence: s.eventSequence, RunID: run.GetRunId(), Type: eventType, Status: run.GetStatus(), OccurredAt: time.Now().UTC(), Error: run.GetError()})
+}
+
+func (s *MemoryStorage) ListPipelineRunEvents(ctx context.Context, runID string, afterSequence uint64, limit int32) ([]*PipelineRunEvent, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	events := make([]*PipelineRunEvent, 0)
+	for _, event := range s.pipelineRunEvents {
+		if event.Sequence <= afterSequence || (runID != "" && event.RunID != runID) {
+			continue
+		}
+		copy := *event
+		events = append(events, &copy)
+		if limit > 0 && int32(len(events)) >= limit {
+			break
+		}
+	}
+	return events, nil
 }
 
 // GetPipelineRun retrieves a pipeline run by its ID

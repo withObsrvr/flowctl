@@ -18,6 +18,18 @@ The guiding principle is:
 > predictable state machines, and resumable events. Make the CLI the first and
 > best client of that system.
 
+## Implementation baseline (2026-12-05)
+
+The first run-focused foundation is now implemented: CLI run list/get/stop,
+wait, and lifecycle-event queries use an internal typed run-operation adapter;
+`pipelines wait` supports context cancellation and timeout; lifecycle events
+are committed atomically with run updates and can be resumed by sequence; and
+BoltDB schema v3 migrates the original unversioned store atomically. Event
+following currently polls the additive gRPC event-list RPC. The wider service
+boundary, API-package versioning, structured error envelope, health/readiness,
+and full contract-test matrix remain roadmap work. The API package rename stays
+deferred under ADR 0002.
+
 This document turns broad CLI and application-design guidance into a roadmap
 that fits flowctl's current architecture. It preserves the flagship scope:
 
@@ -382,7 +394,7 @@ formats or document a pre-1.0 migration and deprecation window.
 - Contract tests cover unknown fields and enum stability.
 - human and machine renderers consume the same typed results.
 
-### Priority 4: Implement `pipeline wait`
+### Priority 4: Implement `pipeline wait` — initial implementation delivered
 
 #### Goal
 
@@ -423,7 +435,7 @@ adding aliases that become permanent.
 - scripts no longer require fixed sleeps in the flagship workflow;
 - machine output returns the final observed resource.
 
-### Priority 5: Add a durable lifecycle event model
+### Priority 5: Add a durable lifecycle event model — run events delivered
 
 #### Goal
 
@@ -481,14 +493,14 @@ changes without scraping logs or repeatedly listing resources.
 - Event order is defined per resource or journal, not implied globally without
   evidence.
 
-### Priority 6: Add event listing and follow
+### Priority 6: Add event listing and follow — polling implementation delivered
 
 #### Proposed interface
 
 ```bash
-flowctl pipeline events <run-id>
-flowctl pipeline events <run-id> --follow
-flowctl pipeline events <run-id> --after <cursor> --output ndjson
+flowctl pipelines events <run-id>
+flowctl pipelines events <run-id> --follow
+flowctl pipelines events <run-id> --after <cursor> --output ndjson
 ```
 
 #### Snapshot-plus-watch contract
