@@ -38,7 +38,7 @@ func (r GRPCPipelineRunReader) GetPipelineRun(ctx context.Context, id string) (*
 type GRPCPipelineRuns struct{ Client flowctlpb.ControlPlaneClient }
 
 func (r GRPCPipelineRuns) GetPipelineRun(ctx context.Context, id string) (*flowctlpb.PipelineRun, error) {
-	return GRPCPipelineRunReader{Client: r.Client}.GetPipelineRun(ctx, id)
+	return GRPCPipelineRunReader(r).GetPipelineRun(ctx, id)
 }
 
 func (r GRPCPipelineRuns) ListPipelineRuns(ctx context.Context, name string, status flowctlpb.RunStatus, limit int32) ([]*flowctlpb.PipelineRun, error) {

@@ -41,7 +41,7 @@ func TestProcessDeliveryTerminalResult(t *testing.T) {
 		{"drain", "", "drain-fail", true, true, true, "failed 1", "source -> sink"},
 		{"drain-stop", "", "drain", true, false, true, "RUN_STATUS_STOPPED", ""},
 		{"unbounded-eof", "", "", false, true, false, "unexpected EOF", "source -> processor"},
-		{"bounded", "processor-fail", "", true, true, false, "synthetic processor failure", "processor -> sinks"},
+		{"bounded", "processor-fail", "", true, true, false, "synthetic processor failure", ""},
 		{"bounded", "", "sink-fail", true, true, false, "synthetic sink failure", "processor -> sink"},
 		{"wait", "", "", false, false, false, "RUN_STATUS_STOPPED", ""},
 		{"fail-before", "", "", false, true, true, "synthetic source failure", "source -> sinks"},
@@ -151,7 +151,15 @@ spec:
 			if !strings.Contains(string(out), tc.want) {
 				t.Fatalf("missing %q in output:\n%s", tc.want, out)
 			}
-			if tc.failed && !strings.Contains(string(out), tc.edge) {
+			if tc.failed && tc.processorMode == "processor-fail" {
+				// A processor's terminal gRPC error is observable on either
+				// adjacent stream, depending on which concurrent edge returns
+				// first. Both identify the same failed processor.
+				output := string(out)
+				if !strings.Contains(output, "edge source-processor source -> processor") && !strings.Contains(output, "edge processor-sink processor -> sinks") {
+					t.Fatalf("missing processor failure on either adjacent edge:\n%s", output)
+				}
+			} else if tc.failed && !strings.Contains(string(out), tc.edge) {
 				t.Fatalf("missing failing edge:\n%s", out)
 			}
 			if tc.mode == "drain-stop" {
