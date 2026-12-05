@@ -116,6 +116,59 @@ func TestBoltDBStorage_MigratesLegacyStoreAndPersistsRunEvents(t *testing.T) {
 	}
 }
 
+func TestBoltDBStorage_MigratesV2EventIndex(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "v2.db")
+	ctx := context.Background()
+	store := NewBoltDBStorage(&BoltOptions{Path: path})
+	if err := store.Open(); err != nil {
+		t.Fatal(err)
+	}
+	run := &flowctlpb.PipelineRun{RunId: "indexed-run", PipelineName: "index", Status: flowctlpb.RunStatus_RUN_STATUS_STARTING}
+	if err := store.CreatePipelineRun(ctx, &PipelineRunInfo{Run: run}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdatePipelineRun(ctx, run.RunId, func(info *PipelineRunInfo) error {
+		info.Run.Status = flowctlpb.RunStatus_RUN_STATUS_RUNNING
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	db, err := bolt.Open(path, 0600, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Update(func(tx *bolt.Tx) error {
+		if err := tx.DeleteBucket(pipelineRunEventIndexBucket); err != nil {
+			return err
+		}
+		version := make([]byte, 8)
+		binary.BigEndian.PutUint64(version, 2)
+		return tx.Bucket(metadataBucket).Put(schemaVersionKey, version)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	store = NewBoltDBStorage(&BoltOptions{Path: path})
+	if err := store.Open(); err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	events, err := store.ListPipelineRunEvents(ctx, run.RunId, 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(events) != 2 || events[0].Type != "created" || events[1].Type != "status_changed" {
+		t.Fatalf("v2 event history was not indexed: %#v", events)
+	}
+}
+
 func createTestService(id string) *ServiceInfo {
 	now := time.Now()
 	return &ServiceInfo{

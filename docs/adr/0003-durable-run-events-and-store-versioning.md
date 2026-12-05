@@ -26,8 +26,10 @@ would break deployed components and is deferred by ADR 0002.
    can poll it to follow events and resume after interruption. No in-memory event
    broker is authoritative.
 4. Record the BoltDB format version in a metadata bucket. Opening an unversioned
-   store migrates it atomically; existing buckets and records are preserved. A store
-   with a newer version fails to open rather than being silently downgraded.
+   store migrates it atomically; existing buckets and records are preserved. A
+   per-run sequence index supports bounded event reads without rescanning other
+   runs' history. A store with a newer version fails to open rather than being
+   silently downgraded.
 5. Keep the existing protobuf package and existing wire fields unchanged. New event
    RPCs and messages are additive. CLI machine output identifies event records with
    `flowctl.pipeline_run_event.v1`.
@@ -39,5 +41,6 @@ would break deployed components and is deferred by ADR 0002.
 - The journal is limited to lifecycle changes; it is not a data-plane event log.
 - The store-wide cursor can have gaps when a client filters by run ID. Consumers
   should treat it as an opaque increasing cursor, not a count of that run's events.
+- Run-filtered reads scan only that run's indexed event keys.
 - The API package remains unversioned until the coordinated migration described in
   ADR 0002.

@@ -155,7 +155,7 @@ The default condition is terminal. The command is interruptible and returns exit
 		runs := application.GRPCPipelineRuns{Client: client}
 		runID, err := resolveRunID(ctx, application.GRPCPipelineRuns{Client: client}, args[0])
 		if err != nil {
-			return exitcode.Wrap(exitcode.NotFound, err)
+			return err
 		}
 		run, err := application.WaitForPipelineRun(ctx, runs, runID, application.RunCondition(pipelinesWaitCondition), 500*time.Millisecond)
 		if err != nil {
@@ -184,7 +184,7 @@ var pipelinesEventsCmd = &cobra.Command{
 		ctx := cmd.Context()
 		runID, err := resolveRunID(ctx, application.GRPCPipelineRuns{Client: client}, args[0])
 		if err != nil {
-			return exitcode.Wrap(exitcode.NotFound, err)
+			return err
 		}
 		printer := cliout.FromContext(ctx)
 		if pipelinesEventsFollow && printer.Format() == cliout.FormatJSON {
@@ -563,7 +563,7 @@ func formatEventCount(n int64) string {
 
 func resolveRunID(ctx context.Context, runs application.PipelineRuns, runID string) (string, error) {
 	if runID == "" {
-		return "", fmt.Errorf("run id is required")
+		return "", exitcode.Errorf(exitcode.Usage, "run id is required")
 	}
 
 	// Fast path: exact lookup succeeds.
@@ -591,11 +591,11 @@ func resolveRunID(ctx context.Context, runs application.PipelineRuns, runID stri
 
 	switch len(matches) {
 	case 0:
-		return "", fmt.Errorf("pipeline run not found: %s", runID)
+		return "", exitcode.Errorf(exitcode.NotFound, "pipeline run not found: %s", sanitize.Line(runID))
 	case 1:
 		return matches[0], nil
 	default:
-		return "", fmt.Errorf("run id prefix %q is ambiguous (%d matches); provide more characters", runID, len(matches))
+		return "", exitcode.Errorf(exitcode.Usage, "run id prefix %q is ambiguous (%d matches); provide more characters", sanitize.Line(runID), len(matches))
 	}
 }
 

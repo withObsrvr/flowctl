@@ -24,7 +24,7 @@ The first run-focused foundation is now implemented: CLI run list/get/stop,
 wait, and lifecycle-event queries use an internal typed run-operation adapter;
 `pipelines wait` supports context cancellation and timeout; lifecycle events
 are committed atomically with run updates and can be resumed by sequence; and
-BoltDB schema v2 migrates the original unversioned store atomically. Event
+BoltDB schema v3 migrates the original unversioned store atomically. Event
 following currently polls the additive gRPC event-list RPC. The wider service
 boundary, API-package versioning, structured error envelope, health/readiness,
 and full contract-test matrix remain roadmap work. The API package rename stays
