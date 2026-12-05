@@ -291,6 +291,32 @@ func TestControlPlaneServer_StopPipelineRunInvokesStopper(t *testing.T) {
 	}
 }
 
+func TestControlPlaneServer_ListPipelineRunEvents(t *testing.T) {
+	memStorage, cleanup := createTestStorage()
+	defer cleanup()
+	server := NewControlPlaneServer(memStorage)
+	ctx := context.Background()
+	if _, err := server.CreatePipelineRun(ctx, &flowctlpb.CreatePipelineRunRequest{RunId: "run-events", PipelineName: "events"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := server.UpdatePipelineRun(ctx, &flowctlpb.UpdatePipelineRunRequest{RunId: "run-events", Status: flowctlpb.RunStatus_RUN_STATUS_RUNNING}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := server.ListPipelineRunEvents(ctx, &flowctlpb.ListPipelineRunEventsRequest{RunId: "run-events", Limit: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Events) != 2 {
+		t.Fatalf("got %d events, want create and status change", len(got.Events))
+	}
+	if got.Events[0].GetType() != "created" || got.Events[1].GetType() != "status_changed" {
+		t.Fatalf("unexpected events: %v, %v", got.Events[0].GetType(), got.Events[1].GetType())
+	}
+	if got.Events[1].GetSequence() <= got.Events[0].GetSequence() {
+		t.Fatal("event sequence must increase")
+	}
+}
+
 func TestControlPlaneServer_HeartbeatUnknownPreservesStatusAndMergesMetrics(t *testing.T) {
 	server := NewControlPlaneServer(nil)
 	if err := server.Start(); err != nil {

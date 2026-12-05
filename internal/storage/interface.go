@@ -28,6 +28,16 @@ type ChunkRunInfo struct {
 	Chunk *flowctlpb.ChunkRun
 }
 
+// PipelineRunEvent is an append-only lifecycle record committed with its run state.
+type PipelineRunEvent struct {
+	Sequence   uint64              `json:"sequence"`
+	RunID      string              `json:"run_id"`
+	Type       string              `json:"type"`
+	Status     flowctlpb.RunStatus `json:"status"`
+	OccurredAt time.Time           `json:"occurred_at"`
+	Error      string              `json:"error,omitempty"`
+}
+
 // ServiceStorage defines the interface for persistent storage of service registry
 type ServiceStorage interface {
 	// Open initializes the storage and makes it ready for use
@@ -71,6 +81,9 @@ type ServiceStorage interface {
 
 	// ListPipelineRuns retrieves pipeline runs, optionally filtered by pipeline name and status
 	ListPipelineRuns(ctx context.Context, pipelineName string, status flowctlpb.RunStatus, limit int32) ([]*PipelineRunInfo, error)
+
+	// ListPipelineRunEvents retrieves lifecycle events after a store-wide sequence cursor.
+	ListPipelineRunEvents(ctx context.Context, runID string, afterSequence uint64, limit int32) ([]*PipelineRunEvent, error)
 
 	// DeletePipelineRun removes a pipeline run from the registry
 	DeletePipelineRun(ctx context.Context, runID string) error

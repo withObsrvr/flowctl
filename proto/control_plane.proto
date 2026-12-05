@@ -159,6 +159,26 @@ message StopPipelineRunRequest {
   string run_id = 1;
 }
 
+// Durable pipeline-run lifecycle event. sequence is a resumable store-wide cursor.
+message PipelineRunEvent {
+  uint64 sequence = 1;
+  string run_id = 2;
+  string type = 3;
+  RunStatus status = 4;
+  google.protobuf.Timestamp occurred_at = 5;
+  string error = 6;
+}
+
+message ListPipelineRunEventsRequest {
+  string run_id = 1;
+  uint64 after_sequence = 2;
+  int32 limit = 3;
+}
+
+message ListPipelineRunEventsResponse {
+  repeated PipelineRunEvent events = 1;
+}
+
 // Historical chunk run record.
 message ChunkRun {
   string chunk_id = 1;
@@ -223,9 +243,10 @@ service ControlPlane {
   rpc GetPipelineRun(GetPipelineRunRequest) returns (PipelineRun);
   rpc ListPipelineRuns(ListPipelineRunsRequest) returns (ListPipelineRunsResponse);
   rpc StopPipelineRun(StopPipelineRunRequest) returns (PipelineRun);
+  rpc ListPipelineRunEvents(ListPipelineRunEventsRequest) returns (ListPipelineRunEventsResponse);
 
   // Historical range chunk management
   rpc UpsertChunkRun(UpsertChunkRunRequest) returns (ChunkRun);
   rpc GetChunkRun(GetChunkRunRequest) returns (ChunkRun);
   rpc ListChunkRuns(ListChunkRunsRequest) returns (ListChunkRunsResponse);
-} 
+}
