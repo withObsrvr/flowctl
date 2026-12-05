@@ -117,13 +117,13 @@ type: component-name@v1.2.3
 Short names default to Docker Hub under the `withobsrvr` organization:
 
 ```yaml
-type: stellar-live-source@v1.0.0
+type: raw-ledger-source@0.2.7
 ```
 
 This resolves to:
 
 ```text
-docker.io/withobsrvr/stellar-live-source:v1.0.0
+docker.io/withobsrvr/raw-ledger-source:0.2.7
 ```
 
 If you want to use a component from a different Docker Hub organization, specify `org/name@version`:
@@ -350,7 +350,7 @@ spec:
 
   sources:
     - id: stellar-source
-      type: stellar-live-source@v1.0.0
+      type: raw-ledger-source@0.2.7
 
   processors:
     - id: contract-events

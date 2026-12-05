@@ -27,6 +27,8 @@ var (
 	presetFlag         string
 )
 
+const defaultRawLedgerSourceType = "raw-ledger-source@0.2.7"
+
 // initCmd represents the init command
 var initCmd = &cobra.Command{
 	Use:   "init",
@@ -364,7 +366,7 @@ func generateIntent(name, fromType, toType, network, startLedger, endLedger, blo
 	sources := []map[string]interface{}{
 		{
 			"id":     "stellar-source",
-			"type":   "raw-ledger-source@0.2.6",
+			"type":   defaultRawLedgerSourceType,
 			"config": sourceConfig,
 		},
 	}
