@@ -2,6 +2,14 @@
 
 This document provides a comprehensive overview of flowctl's architecture, design patterns, and internal components.
 
+> **Implementation status:** Some diagrams below are conceptual or describe
+> future deployment shapes. The primary supported runtime is local process
+> orchestration. It supports direct source-to-sink delivery or a sequential
+> processor chain with sink fan-out. General DAG fan-in, automatic run restart,
+> high availability, Kubernetes orchestration, and Prometheus metrics are not
+> current flowctl capabilities. See the [README](../README.md#current-focus)
+> and [engineering profile](engineering-profile.md) for the current contract.
+
 ## Table of Contents
 
 - [High-Level Architecture](#high-level-architecture)
@@ -423,7 +431,7 @@ Time: 0s              10s             20s             30s             40s
 Same event sent to all three sinks concurrently
 ```
 
-### Event Flow (Fan-In)
+### Event Flow (Fan-In) — conceptual, not supported by the process runtime
 
 ```
        ┌─────────────┐        ┌─────────────┐
@@ -449,7 +457,7 @@ Same event sent to all three sinks concurrently
 Events from both sources processed together
 ```
 
-### Event Flow (DAG - Diamond Pattern)
+### Event Flow (DAG - Diamond Pattern) — conceptual, not supported by the process runtime
 
 ```
                     ┌─────────────┐
@@ -503,7 +511,7 @@ All communication via localhost
 Fast startup, simple debugging
 ```
 
-### Docker Driver (Containerized Execution)
+### Docker Driver (Containerized Execution) — secondary path
 
 ```
 Docker Host
@@ -529,7 +537,7 @@ Docker Host
 Isolated environments, easy distribution
 ```
 
-### Kubernetes Driver (Cluster Execution)
+### Kubernetes Driver (Conceptual Cluster Shape)
 
 ```
 Kubernetes Cluster
@@ -548,7 +556,8 @@ Kubernetes Cluster
    ├─ Container: ghcr.io/org/sink:v1
    └─ Service: sink-1-svc
 
-Auto-scaling, high availability, service discovery
+This diagram is conceptual. Flowctl does not provide Kubernetes orchestration,
+auto-scaling, or high availability.
 ```
 
 ## Communication Patterns
@@ -710,8 +719,7 @@ Component Level:
 Control Plane Level:
 • Component registry
 • Status tracking
-• Event metrics
-• Stream monitoring
+• Run lifecycle and delivery error reporting
 ```
 
 ### 4. Fail-Fast Philosophy
@@ -731,7 +739,9 @@ if err != nil {
 }
 ```
 
-flowctl will detect failure and can restart components.
+Flowctl records delivery failure, marks the run failed, and stops the other
+components in that run. It does not automatically restart a failed run; the
+operator decides whether and where to resume.
 
 ### 5. Configuration as Code
 
@@ -741,85 +751,33 @@ Pipeline configuration is:
 - **Validated**: CUE schema ensures correctness
 - **Portable**: Same config works across environments
 
-### 6. Cloud-Native Ready
+### 6. Deployment boundaries
 
-Designed for cloud deployment:
-- Containerized components
-- Service discovery via control plane
-- Health checks for orchestrators (K8s, Nomad)
-- Metrics for monitoring (Prometheus)
-- Horizontal scalability
+The process runtime is the primary supported path. Container and deployment
+translation code exists, but it is secondary and should not be treated as a
+validated cloud deployment platform. Flowctl does not provide Kubernetes
+scheduling, horizontal scaling, or Prometheus metrics.
 
-## Performance Characteristics
+## Performance
 
-### Latency
-
-```
-Component Type       Typical Latency
-────────────────────────────────────
-Source → Processor   < 1ms (local)
-                     < 10ms (network)
-
-Processor Transform  Depends on logic
-                     (typically < 1ms)
-
-Sink Write          Depends on backend
-                     (DB: 1-10ms)
-                     (File: < 1ms)
-```
-
-### Throughput
-
-```
-Pipeline Type        Typical Throughput
-──────────────────────────────────────
-Simple Linear        10K-100K events/sec
-(Source→Processor→Sink)
-
-Fan-Out (1→N)        Limited by slowest sink
-                     Use async sinks for high throughput
-
-Fan-In (N→1)         Sum of all sources
-                     Limited by processor capacity
-
-Complex DAG          Depends on topology
-                     Profile and optimize bottlenecks
-```
-
-### Resource Usage
-
-```
-Component         Memory      CPU          Network
-─────────────────────────────────────────────────
-flowctl CLI       50-100 MB   Low (<5%)    Low
-Control Plane     20-50 MB    Low (<5%)    Medium
-
-Source            Varies      Varies       Medium-High
-                              (depends on  (producing
-                              data source) events)
-
-Processor         Varies      Medium-High  Medium
-                              (depends on  (forwarding
-                              processing)  events)
-
-Sink              Varies      Medium       Low-Medium
-                              (depends on  (receiving
-                              writes)      events)
-```
+Flowctl has no published throughput or latency guarantees. Performance depends
+on the source, processor, sink, network, and host; benchmark the exact pipeline
+and component versions you plan to operate.
 
 ## Security Considerations
 
 ### Communication Security
 
-- gRPC supports TLS/mTLS
-- Control plane can require authentication
-- Components validate certificates
+- TLS options exist for some server/client integrations, but the primary
+  `flowctl run` component data path currently uses insecure gRPC transport.
+- The control plane has no authentication or authorization.
 
 ### Component Isolation
 
-- Process driver: OS-level process isolation
-- Docker driver: Container isolation
-- Kubernetes driver: Namespace and network policies
+- Process mode supervises child processes but does not sandbox them.
+- Container isolation depends on the container runtime and configuration; this
+  is a secondary, less-hardened path.
+- Kubernetes namespace and network policies are not provided by flowctl.
 
 ### Configuration Security
 

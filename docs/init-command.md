@@ -46,7 +46,7 @@ The wizard prompts for:
 
 2. **Destination Selection**
    - `duckdb` - Embedded analytics database (easiest setup)
-   - `postgres` - PostgreSQL database (production-ready)
+   - `postgres` - PostgreSQL database (external database destination)
 
 ## Non-Interactive Mode
 
@@ -238,7 +238,7 @@ After creating your first pipeline:
 1. **Run it**: `./bin/flowctl run stellar-pipeline.yaml`
 2. **Monitor it**: `./bin/flowctl dashboard`
 3. **Add processors**: Edit the YAML to add transformation stages
-4. **Deploy to production**: `./bin/flowctl translate -f pipeline.yaml -t docker-compose`
+4. **Explore secondary translation workflows**: `./bin/flowctl translate -f pipeline.yaml -t docker-compose`
 
 ## See Also
 

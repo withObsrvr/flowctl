@@ -1,0 +1,28 @@
+# flowctl
+
+> flowctl is a CLI for defining, running, and inspecting Stellar data pipelines made from compatible source, processor, and sink components.
+
+## Start here
+
+- [Quickstart](https://flowctl.withobsrvr.com/quickstart.html): install, generate, validate, and run a local testnet pipeline.
+- [Build Stellar indexers](https://flowctl.withobsrvr.com/indexers.html): user-facing path from Stellar SDK or Nebu examples to flowctl.
+- [Full indexer guide](https://flowctl.withobsrvr.com/building-indexers-with-stellar-sdk.html): component mapping, SDK processor shape, and pipeline wiring.
+- [Indexer guide source (raw Markdown)](https://raw.githubusercontent.com/withObsrvr/flowctl/main/docs/building-indexers-with-stellar-sdk.md)
+- [Agent instructions (raw Markdown)](https://raw.githubusercontent.com/withObsrvr/flowctl/main/docs/SKILL.md): product facts, constraints, and recommended guidance for AI agents.
+
+## Guides and references
+
+- [Nebu comparison](https://flowctl.withobsrvr.com/flowctl-vs-nebu.html)
+- [Component authoring](https://flowctl.withobsrvr.com/building-components.html)
+- [Processor authoring](https://flowctl.withobsrvr.com/BUILDING_PROCESSORS.html)
+- [Pipeline configuration](https://flowctl.withobsrvr.com/configuration.html)
+- [Architecture](https://flowctl.withobsrvr.com/architecture.html)
+- [CLI contracts and engineering profile](https://flowctl.withobsrvr.com/engineering-profile.html)
+- [Source repository](https://github.com/withObsrvr/flowctl)
+
+## Product boundaries
+
+- Nebu uses standalone JSONL commands; flowctl components use typed gRPC events. Nebu executables are not automatically flowctl components.
+- The primary process runtime supports source-to-sink or sequential processors with sink fan-out; it is not an arbitrary fan-in DAG engine.
+- Flowctl does not automatically restart failed runs or own source checkpoints.
+- Sinks must support the event type emitted by upstream processors.

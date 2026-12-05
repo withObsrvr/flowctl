@@ -4,7 +4,7 @@ This guide is the focused companion to [`docs/building-components.md`](./buildin
 
 It exists to make one part of the flagship story explicit:
 
-**prototype processors in nebu, then graduate the successful ones into production-ready flowctl processors.**
+**prototype processor behavior in nebu, then adapt useful logic into a component that flowctl can run.**
 
 That direction comes directly from:
 
@@ -28,20 +28,23 @@ Wrap the logic as a flowctl processor
 Run and operate it with flowctl
 ```
 
-If you're starting from scratch, do **not** begin by over-designing a production component.
-Start with a small, useful processor in nebu, prove it, then promote it.
+If you're starting from scratch, first use nebu to settle what data the processor
+should emit. Then decide whether the use case needs a flowctl component and
+implement the adapter for flowctl's component contract. This is a development
+path, not a guarantee that an existing nebu command can run unchanged under
+flowctl.
 
 ---
 
 ## Why this is the recommended path
 
-Per the flagship scope, `flowctl` is the **production orchestration and operations layer**.
-It should be excellent at:
+Flowctl's current process runtime is for defining and operating a component
+pipeline. It provides:
 
 - running pipelines
 - supervising components
 - tracking health and registration
-- exposing operator visibility
+- exposing component health, run state, and delivery failures
 
 It should not be the place where processor ideas are first explored.
 
@@ -50,7 +53,12 @@ That exploratory work belongs to **nebu**.
 The practical split is:
 
 - **nebu**: fastest way to discover the right event shape and processor behavior
-- **flowctl**: best place to run that processor in a monitored, production-oriented pipeline
+- **flowctl**: a place to run compatible components together and inspect their health and run state
+
+Flowctl does not currently provide automatic run restarts or source checkpoint
+ownership. A failed run needs an operator decision about whether to retry and
+where to resume. The process runtime supports a sequential processor chain and
+sink fan-out; it is not a general DAG runtime.
 
 ---
 
@@ -79,6 +87,10 @@ The practical split is:
 - SDK quickstart: `https://github.com/withObsrvr/flowctl-sdk/blob/main/docs/QUICKSTART.md`
 - shared protobuf definitions: `https://github.com/withObsrvr/flow-proto`
 
+For an end-to-end path from Nebu examples to a running pipeline, including the
+Stellar SDK callback shape and local binary wiring, see
+[`building-indexers-with-stellar-sdk.md`](./building-indexers-with-stellar-sdk.md).
+
 ---
 
 ## What a flowctl processor is
@@ -91,13 +103,16 @@ A flowctl processor is a standalone component that:
 - registers with the flowctl control plane
 - exposes health and lifecycle behavior suitable for operations
 
-In other words, the **business logic** may start life in nebu, but the flowctl version adds:
+In other words, the **business logic** may start life in nebu, but the flowctl
+component needs to implement the flowctl runtime contract. Depending on the
+processor, that may require an adapter or a separate implementation. A
+compatible component adds:
 
 - control plane registration
 - health checks
 - heartbeats
-- production configuration
-- structured execution inside a pipeline
+- configuration through the flowctl pipeline
+- execution and lifecycle tracking inside the pipeline
 
 ---
 
@@ -167,11 +182,11 @@ The flowctl processor should usually preserve:
 - metadata fields
 - config semantics where practical
 
-### Step 4: Wrap the logic with the flowctl SDK
-The wrapper should add:
+### Step 4: Adapt the logic to the flowctl component contract
+The component should add:
 - flowctl registration
 - health checks
-- runtime config via env/config
+- runtime configuration via env/config
 - operational logging
 
 ### Step 5: Add an operator-facing example pipeline

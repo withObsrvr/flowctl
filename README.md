@@ -1,10 +1,11 @@
 # flowctl
 
-flowctl orchestrates Stellar data pipelines with a control plane for component registration, run history, and health. In process mode, it launches components and supervises gRPC delivery between sources, optional processors, and sinks.
+flowctl runs Stellar data pipelines as a defined, inspectable unit. It resolves pinned components, launches them as local processes, wires gRPC delivery between sources, processors, and sinks, and records component health and pipeline run state.
 
 ## What flowctl is for
 
-flowctl is the **orchestration/production layer** in the ecosystem:
+Use flowctl when you want to move from a one-off data exploration to a repeatable pipeline:
+
 - define pipelines in `flowctl/v1` YAML
 - resolve and launch components
 - run with an embedded or external control plane
@@ -12,16 +13,25 @@ flowctl is the **orchestration/production layer** in the ecosystem:
 - fail a run on delivery errors and cancel its other stream edges
 - inspect status, active runs, and recorded failure context
 
-If you are rapidly prototyping processors or doing ad-hoc local analysis, use **nebu** first. When a processor is ready to be operated, monitored, and reused in production, it should live behind **flowctl**.
+Use [nebu](https://github.com/withObsrvr/nebu) to explore ledger data and prototype transformations with standalone processors and shell pipes. Use flowctl when you want a versioned pipeline config, managed component startup, health and run visibility, and a clear stop/failure result. A processor may need an adapter for each runtime; moving a nebu command pipeline to flowctl is not automatically a config-only migration. See [flowctl vs nebu](docs/flowctl-vs-nebu.md).
+
+Flowctl also complements the [Stellar Ingest SDK](https://developers.stellar.org/docs/data/indexers/build-your-own/ingest-sdk/developer_guide): use the SDK directly when you want to build a custom Go indexer; use flowctl when you want compatible source, processor, and sink components configured and operated together.
+
+For a concrete path from Nebu's examples to a flowctl pipeline, including a
+Stellar SDK-backed processor example, see [Build a Stellar indexer with the
+SDK and run it with flowctl](docs/building-indexers-with-stellar-sdk.md).
 
 ## Current focus
 
 The primary supported runtime path today is:
+
 - **Process orchestration** (`spec.driver: process` / `--orchestrator process`)
 - **Embedded control plane** (default)
 - **`flowctl/v1` pipelines**
 
 Container/deployment backends exist in the repo but should be treated as secondary until they are hardened and fully tested. Process-mode forwarding currently supports a sequential processor chain (or direct source-to-sink delivery) and fan-out to sinks; it is not an arbitrary DAG runtime.
+
+Flowctl is not a scheduler or a high-availability service. It does not automatically restart a failed run or own source checkpoints. A delivery failure marks the run failed; operators decide whether and where to resume.
 
 ## Installation
 
@@ -92,6 +102,34 @@ Optional, after stopping the pipeline:
 ```bash
 duckdb stellar-pipeline.duckdb "SELECT event_type, COUNT(*) FROM contract_events GROUP BY event_type"
 ```
+
+### Why use flowctl after exploring with nebu?
+
+Use the same contract-events question to see where each tool fits. With nebu, fetch the latest 100 testnet ledgers and inspect JSONL output:
+
+```bash
+nebu install contract-events
+nebu fetch --last 100 --network testnet \
+  --rpc-url https://soroban-testnet.stellar.org \
+  | contract-events > contract-events.jsonl
+head -n 3 contract-events.jsonl
+```
+
+When you want a continuously running pipeline, generate and run the flowctl starter:
+
+```bash
+flowctl init --preset testnet-duckdb
+flowctl validate stellar-pipeline.yaml
+flowctl run stellar-pipeline.yaml
+```
+
+While it runs, use `flowctl status` and `flowctl pipelines active` to inspect component health and the run. After stopping it, query the local database:
+
+```bash
+duckdb stellar-pipeline.duckdb "SELECT event_type, COUNT(*) FROM contract_events GROUP BY event_type"
+```
+
+The two paths answer the same domain question, but their runtime contracts differ: nebu processors emit JSONL, while flowctl components exchange typed gRPC events. Compare the extracted event content, not a promise that the two outputs or pipeline files are interchangeable. Flowctl adds component lifecycle and run visibility; nebu remains the lighter choice for one-off exploration.
 
 ### Core operator workflow
 
@@ -369,12 +407,12 @@ If you specifically need Docker Compose translation, local execution generation,
 
 ## Advanced Features
 
-### DAG-Based Processing
+### Pipeline topologies
 
 The repository also contains DAG execution code, but the primary `flowctl run`
 process path currently wires processors in list order and fans out to sinks.
-It does not implement arbitrary DAG fan-in/fan-out or buffered sink queues.
-See [Architecture: DAG event flow](docs/architecture.md#event-flow-dag---diamond-pattern) for the separate DAG model.
+It does not implement arbitrary DAG fan-in/fan-out or buffered sink queues. DAG
+code elsewhere in the repository is not a supported process-mode topology.
 
 ### Secure Communication with TLS
 
@@ -713,7 +751,7 @@ make run-example
 ### Advanced Topics
 - **[Architecture](docs/architecture.md)** - System design, data flow, and component lifecycle
 - **[Delivery modernization](docs/modernization-plan.md)** - Supervised edges, error reporting, and current limitations
-- **[Performance Tuning](docs/performance-tuning.md)** - Optimization strategies and scaling
+- **[Measuring Pipeline Performance](docs/performance-tuning.md)** - How to measure a specific pipeline
 
 ### Real-World Example
 - **[Contract Events Pipeline](https://github.com/withObsrvr/flowctl-sdk/tree/main/examples/contract-events-pipeline)** - Complete Stellar → PostgreSQL pipeline (< 5 min to run)

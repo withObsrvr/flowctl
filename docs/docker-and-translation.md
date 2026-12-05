@@ -6,7 +6,7 @@ This document collects the Docker- and translation-related material that used to
 
 These features still exist in the repository, but they are **not the primary supported runtime path** for flowctl today.
 
-The current recommended production/operator path is:
+The current recommended operator path is:
 - `flowctl/v1` pipelines
 - `process` runtime
 - embedded control plane
@@ -85,7 +85,11 @@ The bash script generator creates:
 2. An environment file with all required variables
 3. Proper dependency ordering between components
 4. Health check monitoring
-5. Process supervision with automatic restart
+5. Process supervision with an `on-failure` retry policy
+
+That retry policy applies to the generated legacy script only. It is not a
+behavior of the primary `flowctl run` process runtime, which marks a delivery
+failure as a failed run and requires an operator to decide whether to retry.
 
 ---
 

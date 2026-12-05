@@ -2,6 +2,13 @@
 
 This guide helps you migrate from the old configuration format to the new `apiVersion: flowctl/v1` standard format.
 
+Migrating the configuration shape does not guarantee that every topology is
+executable. The primary process runtime currently supports direct
+source-to-sink delivery or a sequential processor chain with sink fan-out;
+multiple-source fan-in and arbitrary DAGs are not supported. See the
+[configuration guide](configuration.md#configuration-format) before relying
+on a migrated topology.
+
 ## Table of Contents
 
 - [Overview](#overview)
@@ -120,7 +127,9 @@ sinks:    # Plural, array
   - id: sink-1
 ```
 
-**Why:** Support for multiple sources and sinks (fan-in, fan-out patterns).
+**Why:** The YAML format can describe source and sink lists. This does not
+mean every connection pattern in the config is supported by the primary
+process runtime; see the limits at the top of this guide.
 
 ### 4. Component Identification
 
@@ -192,7 +201,9 @@ sinks:
     inputs: ["processor-id"]  # Explicit connections
 ```
 
-**Why:** Support for complex topologies (DAG, fan-out, fan-in).
+**Why:** Explicit `inputs` identify component connections in the YAML. The
+primary process runtime currently supports a sequential processor chain and
+sink fan-out, not general DAG, fan-in, or processor fan-out execution.
 
 ### 8. Log Level
 
@@ -750,7 +761,7 @@ spec:
 
 ```bash
 # Validate without running
-./bin/flowctl run --dry-run migrated-pipeline.yaml
+./bin/flowctl validate migrated-pipeline.yaml
 ```
 
 Look for validation errors about:
@@ -818,7 +829,7 @@ Use this checklist when migrating:
 - [ ] Use unique ports for each component
 - [ ] Use absolute paths for binaries (if `driver: process`)
 - [ ] Build component binaries if needed (using flowctl-sdk)
-- [ ] Validate configuration (`--dry-run`)
+- [ ] Validate configuration with `flowctl validate`
 - [ ] Test with debug logging
 - [ ] Verify data flow
 
@@ -826,7 +837,7 @@ Use this checklist when migrating:
 
 If you encounter issues during migration:
 
-1. **Validate first**: `./bin/flowctl run --dry-run pipeline.yaml`
+1. **Validate first**: `./bin/flowctl validate pipeline.yaml`
 2. **Check examples**: See `examples/` directory for working configurations
 3. **Read docs**:
    - [Configuration Guide](configuration.md)
