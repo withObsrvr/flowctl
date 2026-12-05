@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/withobsrvr/flowctl/internal/application"
 	"github.com/withobsrvr/flowctl/internal/cliout"
 	"github.com/withobsrvr/flowctl/internal/exitcode"
 	flowctlpb "github.com/withobsrvr/flowctl/proto"
@@ -134,12 +135,12 @@ var chunksListCmd = &cobra.Command{
 			return err
 		}
 
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Second)
 		defer cancel()
 
 		runID := chunksRunID
 		if runID != "" {
-			runID, err = resolveRunID(ctx, client, runID)
+			runID, err = resolveRunID(ctx, application.GRPCPipelineRuns{Client: client}, runID)
 			if err != nil {
 				return err
 			}

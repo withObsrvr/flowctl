@@ -20,18 +20,19 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	ControlPlane_Register_FullMethodName          = "/flowctl.ControlPlane/Register"
-	ControlPlane_Heartbeat_FullMethodName         = "/flowctl.ControlPlane/Heartbeat"
-	ControlPlane_GetServiceStatus_FullMethodName  = "/flowctl.ControlPlane/GetServiceStatus"
-	ControlPlane_ListServices_FullMethodName      = "/flowctl.ControlPlane/ListServices"
-	ControlPlane_CreatePipelineRun_FullMethodName = "/flowctl.ControlPlane/CreatePipelineRun"
-	ControlPlane_UpdatePipelineRun_FullMethodName = "/flowctl.ControlPlane/UpdatePipelineRun"
-	ControlPlane_GetPipelineRun_FullMethodName    = "/flowctl.ControlPlane/GetPipelineRun"
-	ControlPlane_ListPipelineRuns_FullMethodName  = "/flowctl.ControlPlane/ListPipelineRuns"
-	ControlPlane_StopPipelineRun_FullMethodName   = "/flowctl.ControlPlane/StopPipelineRun"
-	ControlPlane_UpsertChunkRun_FullMethodName    = "/flowctl.ControlPlane/UpsertChunkRun"
-	ControlPlane_GetChunkRun_FullMethodName       = "/flowctl.ControlPlane/GetChunkRun"
-	ControlPlane_ListChunkRuns_FullMethodName     = "/flowctl.ControlPlane/ListChunkRuns"
+	ControlPlane_Register_FullMethodName              = "/flowctl.ControlPlane/Register"
+	ControlPlane_Heartbeat_FullMethodName             = "/flowctl.ControlPlane/Heartbeat"
+	ControlPlane_GetServiceStatus_FullMethodName      = "/flowctl.ControlPlane/GetServiceStatus"
+	ControlPlane_ListServices_FullMethodName          = "/flowctl.ControlPlane/ListServices"
+	ControlPlane_CreatePipelineRun_FullMethodName     = "/flowctl.ControlPlane/CreatePipelineRun"
+	ControlPlane_UpdatePipelineRun_FullMethodName     = "/flowctl.ControlPlane/UpdatePipelineRun"
+	ControlPlane_GetPipelineRun_FullMethodName        = "/flowctl.ControlPlane/GetPipelineRun"
+	ControlPlane_ListPipelineRuns_FullMethodName      = "/flowctl.ControlPlane/ListPipelineRuns"
+	ControlPlane_StopPipelineRun_FullMethodName       = "/flowctl.ControlPlane/StopPipelineRun"
+	ControlPlane_ListPipelineRunEvents_FullMethodName = "/flowctl.ControlPlane/ListPipelineRunEvents"
+	ControlPlane_UpsertChunkRun_FullMethodName        = "/flowctl.ControlPlane/UpsertChunkRun"
+	ControlPlane_GetChunkRun_FullMethodName           = "/flowctl.ControlPlane/GetChunkRun"
+	ControlPlane_ListChunkRuns_FullMethodName         = "/flowctl.ControlPlane/ListChunkRuns"
 )
 
 // ControlPlaneClient is the client API for ControlPlane service.
@@ -54,6 +55,7 @@ type ControlPlaneClient interface {
 	GetPipelineRun(ctx context.Context, in *GetPipelineRunRequest, opts ...grpc.CallOption) (*PipelineRun, error)
 	ListPipelineRuns(ctx context.Context, in *ListPipelineRunsRequest, opts ...grpc.CallOption) (*ListPipelineRunsResponse, error)
 	StopPipelineRun(ctx context.Context, in *StopPipelineRunRequest, opts ...grpc.CallOption) (*PipelineRun, error)
+	ListPipelineRunEvents(ctx context.Context, in *ListPipelineRunEventsRequest, opts ...grpc.CallOption) (*ListPipelineRunEventsResponse, error)
 	// Historical range chunk management
 	UpsertChunkRun(ctx context.Context, in *UpsertChunkRunRequest, opts ...grpc.CallOption) (*ChunkRun, error)
 	GetChunkRun(ctx context.Context, in *GetChunkRunRequest, opts ...grpc.CallOption) (*ChunkRun, error)
@@ -158,6 +160,16 @@ func (c *controlPlaneClient) StopPipelineRun(ctx context.Context, in *StopPipeli
 	return out, nil
 }
 
+func (c *controlPlaneClient) ListPipelineRunEvents(ctx context.Context, in *ListPipelineRunEventsRequest, opts ...grpc.CallOption) (*ListPipelineRunEventsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPipelineRunEventsResponse)
+	err := c.cc.Invoke(ctx, ControlPlane_ListPipelineRunEvents_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *controlPlaneClient) UpsertChunkRun(ctx context.Context, in *UpsertChunkRunRequest, opts ...grpc.CallOption) (*ChunkRun, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ChunkRun)
@@ -208,6 +220,7 @@ type ControlPlaneServer interface {
 	GetPipelineRun(context.Context, *GetPipelineRunRequest) (*PipelineRun, error)
 	ListPipelineRuns(context.Context, *ListPipelineRunsRequest) (*ListPipelineRunsResponse, error)
 	StopPipelineRun(context.Context, *StopPipelineRunRequest) (*PipelineRun, error)
+	ListPipelineRunEvents(context.Context, *ListPipelineRunEventsRequest) (*ListPipelineRunEventsResponse, error)
 	// Historical range chunk management
 	UpsertChunkRun(context.Context, *UpsertChunkRunRequest) (*ChunkRun, error)
 	GetChunkRun(context.Context, *GetChunkRunRequest) (*ChunkRun, error)
@@ -248,6 +261,9 @@ func (UnimplementedControlPlaneServer) ListPipelineRuns(context.Context, *ListPi
 }
 func (UnimplementedControlPlaneServer) StopPipelineRun(context.Context, *StopPipelineRunRequest) (*PipelineRun, error) {
 	return nil, status.Error(codes.Unimplemented, "method StopPipelineRun not implemented")
+}
+func (UnimplementedControlPlaneServer) ListPipelineRunEvents(context.Context, *ListPipelineRunEventsRequest) (*ListPipelineRunEventsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPipelineRunEvents not implemented")
 }
 func (UnimplementedControlPlaneServer) UpsertChunkRun(context.Context, *UpsertChunkRunRequest) (*ChunkRun, error) {
 	return nil, status.Error(codes.Unimplemented, "method UpsertChunkRun not implemented")
@@ -441,6 +457,24 @@ func _ControlPlane_StopPipelineRun_Handler(srv interface{}, ctx context.Context,
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ControlPlane_ListPipelineRunEvents_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPipelineRunEventsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ControlPlaneServer).ListPipelineRunEvents(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ControlPlane_ListPipelineRunEvents_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ControlPlaneServer).ListPipelineRunEvents(ctx, req.(*ListPipelineRunEventsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ControlPlane_UpsertChunkRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UpsertChunkRunRequest)
 	if err := dec(in); err != nil {
@@ -537,6 +571,10 @@ var ControlPlane_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "StopPipelineRun",
 			Handler:    _ControlPlane_StopPipelineRun_Handler,
+		},
+		{
+			MethodName: "ListPipelineRunEvents",
+			Handler:    _ControlPlane_ListPipelineRunEvents_Handler,
 		},
 		{
 			MethodName: "UpsertChunkRun",

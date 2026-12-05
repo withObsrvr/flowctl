@@ -2,12 +2,14 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/withobsrvr/flowctl/internal/application"
 	"github.com/withobsrvr/flowctl/internal/cliout"
 	"github.com/withobsrvr/flowctl/internal/exitcode"
 	"github.com/withobsrvr/flowctl/internal/sanitize"
@@ -18,10 +20,12 @@ import (
 
 // Schema identifiers for this command group's machine-readable output.
 const (
-	pipelineListSchema    = "flowctl.pipeline_list.v1"
-	pipelineSchema        = "flowctl.pipeline.v1"
-	pipelineRunListSchema = "flowctl.pipeline_run_list.v1"
-	pipelineRunSchema     = "flowctl.pipeline_run.v1"
+	pipelineListSchema         = "flowctl.pipeline_list.v1"
+	pipelineSchema             = "flowctl.pipeline.v1"
+	pipelineRunListSchema      = "flowctl.pipeline_run_list.v1"
+	pipelineRunSchema          = "flowctl.pipeline_run.v1"
+	pipelineRunEventSchema     = "flowctl.pipeline_run_event.v1"
+	pipelineRunEventListSchema = "flowctl.pipeline_run_event_list.v1"
 )
 
 // runRow converts a pipeline run into a record. Machine output carries full
@@ -87,6 +91,11 @@ var (
 	pipelinesControlPlaneAddr string
 	pipelinesControlPlanePort int
 	pipelinesLimit            int32
+	pipelinesWaitCondition    string
+	pipelinesWaitTimeout      time.Duration
+	pipelinesEventsFollow     bool
+	pipelinesEventsAfter      uint64
+	pipelinesEventsLimit      int32
 )
 
 // pipelinesCmd represents the pipelines command group
@@ -108,8 +117,115 @@ Examples:
   # Stop a running pipeline
   flowctl pipelines stop abc123
 
+  # Wait until a run reaches a terminal state
+  flowctl pipelines wait abc123 --timeout 10m
+
+  # Follow committed lifecycle changes as newline-delimited JSON
+  flowctl pipelines events abc123 --follow --output ndjson
+
   # List all currently running pipelines
   flowctl pipelines active`,
+}
+
+var pipelinesWaitCmd = &cobra.Command{
+	Use:   "wait <run-id>",
+	Short: "Wait for a pipeline run condition",
+	Long: `Wait for a pipeline run to reach running, completed, failed, stopped, or any terminal state.
+The default condition is terminal. The command is interruptible and returns exit code 6 on timeout.`,
+	Args: cobra.ExactArgs(1),
+	RunE: func(cmd *cobra.Command, args []string) error {
+		if !application.ValidRunCondition(application.RunCondition(pipelinesWaitCondition)) {
+			return exitcode.Errorf(exitcode.Usage, "unsupported --for value %q; use terminal, running, completed, failed, or stopped", pipelinesWaitCondition)
+		}
+		if pipelinesWaitTimeout < 0 {
+			return exitcode.Errorf(exitcode.Usage, "--timeout must be zero or a positive duration")
+		}
+		client, conn, err := connectToControlPlane()
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+
+		ctx := cmd.Context()
+		if pipelinesWaitTimeout > 0 {
+			var cancel context.CancelFunc
+			ctx, cancel = context.WithTimeout(ctx, pipelinesWaitTimeout)
+			defer cancel()
+		}
+		runs := application.GRPCPipelineRuns{Client: client}
+		runID, err := resolveRunID(ctx, application.GRPCPipelineRuns{Client: client}, args[0])
+		if err != nil {
+			return exitcode.Wrap(exitcode.NotFound, err)
+		}
+		run, err := application.WaitForPipelineRun(ctx, runs, runID, application.RunCondition(pipelinesWaitCondition), 500*time.Millisecond)
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				return exitcode.Wrap(exitcode.Timeout, fmt.Errorf("timed out waiting for pipeline run %q", runID))
+			}
+			return err
+		}
+		return cliout.FromContext(cmd.Context()).Object(cliout.Object{
+			Schema: pipelineRunSchema,
+			Fields: []cliout.Field{{Label: "Run ID", Key: "run_id"}, {Label: "Pipeline", Key: "pipeline_name"}, {Label: "Status", Key: "status"}, {Label: "Started", Key: "started_at"}, {Label: "Duration", Key: "_duration"}, {Label: "Events", Key: "_events"}, {Label: "Error", Key: "error"}},
+			Data:   runRow(run),
+		})
+	},
+}
+
+var pipelinesEventsCmd = &cobra.Command{
+	Use: "events <run-id>", Short: "Show or follow pipeline run lifecycle events", Args: cobra.ExactArgs(1),
+	Long: "Read committed pipeline run lifecycle events. Use --after to resume from a sequence cursor; --follow polls for new events.",
+	RunE: func(cmd *cobra.Command, args []string) error {
+		client, conn, err := connectToControlPlane()
+		if err != nil {
+			return err
+		}
+		defer conn.Close()
+		ctx := cmd.Context()
+		runID, err := resolveRunID(ctx, application.GRPCPipelineRuns{Client: client}, args[0])
+		if err != nil {
+			return exitcode.Wrap(exitcode.NotFound, err)
+		}
+		printer := cliout.FromContext(ctx)
+		if pipelinesEventsFollow && printer.Format() == cliout.FormatJSON {
+			return exitcode.Errorf(exitcode.Usage, "--follow requires --output ndjson or table")
+		}
+		cursor := pipelinesEventsAfter
+		for {
+			events, callErr := (application.GRPCPipelineRuns{Client: client}).ListPipelineRunEvents(ctx, runID, cursor, pipelinesEventsLimit)
+			if callErr != nil {
+				return callErr
+			}
+			rows := make([]cliout.Row, 0, len(events))
+			for _, event := range events {
+				var occurredAt any
+				if event.GetOccurredAt() != nil {
+					occurredAt = event.GetOccurredAt().AsTime()
+				}
+				rows = append(rows, cliout.Row{"sequence": event.GetSequence(), "run_id": event.GetRunId(), "type": event.GetType(), "status": formatRunStatus(event.GetStatus()), "occurred_at": occurredAt, "error": event.GetError()})
+				if event.GetSequence() > cursor {
+					cursor = event.GetSequence()
+				}
+			}
+			if len(rows) > 0 {
+				if err := printer.List(cliout.List{Schema: pipelineRunEventListSchema, ItemSchema: pipelineRunEventSchema, Columns: []cliout.Column{{Header: "Sequence", Key: "sequence"}, {Header: "Type", Key: "type"}, {Header: "Status", Key: "status"}, {Header: "Occurred", Key: "occurred_at"}, {Header: "Error", Key: "error"}}, Rows: rows, Empty: "No lifecycle events found."}); err != nil {
+					return err
+				}
+			} else if !pipelinesEventsFollow {
+				return printer.List(cliout.List{Schema: pipelineRunEventListSchema, ItemSchema: pipelineRunEventSchema, Columns: []cliout.Column{{Header: "Sequence", Key: "sequence"}, {Header: "Type", Key: "type"}, {Header: "Status", Key: "status"}, {Header: "Occurred", Key: "occurred_at"}, {Header: "Error", Key: "error"}}, Rows: rows, Empty: "No lifecycle events found."})
+			}
+			if !pipelinesEventsFollow {
+				return nil
+			}
+			timer := time.NewTimer(time.Second)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return ctx.Err()
+			case <-timer.C:
+			}
+		}
+	},
 }
 
 // pipelinesListCmd lists all known pipelines
@@ -123,9 +239,7 @@ var pipelinesListCmd = &cobra.Command{
 		}
 		defer conn.Close()
 
-		resp, err := client.ListPipelineRuns(cmd.Context(), &flowctlpb.ListPipelineRunsRequest{
-			Limit: 1000, // all runs, so they can be grouped by pipeline
-		})
+		runRecords, err := (application.GRPCPipelineRuns{Client: client}).ListPipelineRuns(cmd.Context(), "", flowctlpb.RunStatus_RUN_STATUS_UNKNOWN, 1000)
 		if err != nil {
 			return err
 		}
@@ -133,7 +247,7 @@ var pipelinesListCmd = &cobra.Command{
 		// Group by pipeline name, keeping the most recent run of each.
 		latest := make(map[string]*flowctlpb.PipelineRun)
 		counts := make(map[string]int)
-		for _, run := range resp.Runs {
+		for _, run := range runRecords {
 			name := run.GetPipelineName()
 			counts[name]++
 			prev, ok := latest[name]
@@ -202,16 +316,13 @@ var pipelinesRunsCmd = &cobra.Command{
 		}
 		defer conn.Close()
 
-		resp, err := client.ListPipelineRuns(cmd.Context(), &flowctlpb.ListPipelineRunsRequest{
-			PipelineName: pipelineName,
-			Limit:        pipelinesLimit,
-		})
+		runRecords, err := (application.GRPCPipelineRuns{Client: client}).ListPipelineRuns(cmd.Context(), pipelineName, flowctlpb.RunStatus_RUN_STATUS_UNKNOWN, pipelinesLimit)
 		if err != nil {
 			return err
 		}
 
-		rows := make([]cliout.Row, 0, len(resp.Runs))
-		for _, run := range resp.Runs {
+		rows := make([]cliout.Row, 0, len(runRecords))
+		for _, run := range runRecords {
 			rows = append(rows, runRow(run))
 		}
 
@@ -245,17 +356,15 @@ var pipelinesRunInfoCmd = &cobra.Command{
 		}
 		defer conn.Close()
 
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Second)
 		defer cancel()
 
-		runID, err := resolveRunID(ctx, client, args[0])
+		runID, err := resolveRunID(ctx, application.GRPCPipelineRuns{Client: client}, args[0])
 		if err != nil {
 			return err
 		}
 
-		run, err := client.GetPipelineRun(ctx, &flowctlpb.GetPipelineRunRequest{
-			RunId: runID,
-		})
+		run, err := (application.GRPCPipelineRuns{Client: client}).GetPipelineRun(ctx, runID)
 		if err != nil {
 			return exitcode.Errorf(exitcode.NotFound, "pipeline run %q not found: %v", runID, err)
 		}
@@ -308,10 +417,10 @@ var pipelinesStopCmd = &cobra.Command{
 		}
 		defer conn.Close()
 
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		ctx, cancel := context.WithTimeout(cmd.Context(), 5*time.Second)
 		defer cancel()
 
-		runID, err := resolveRunID(ctx, client, args[0])
+		runID, err := resolveRunID(ctx, application.GRPCPipelineRuns{Client: client}, args[0])
 		if err != nil {
 			return err
 		}
@@ -319,9 +428,7 @@ var pipelinesStopCmd = &cobra.Command{
 		p := cliout.FromContext(cmd.Context())
 		p.Info("Stopping pipeline run %s...", runID)
 
-		run, err := client.StopPipelineRun(ctx, &flowctlpb.StopPipelineRunRequest{
-			RunId: runID,
-		})
+		run, err := (application.GRPCPipelineRuns{Client: client}).StopPipelineRun(ctx, runID)
 		if err != nil {
 			return err
 		}
@@ -349,16 +456,13 @@ var pipelinesActiveCmd = &cobra.Command{
 		}
 		defer conn.Close()
 
-		resp, err := client.ListPipelineRuns(cmd.Context(), &flowctlpb.ListPipelineRunsRequest{
-			Status: flowctlpb.RunStatus_RUN_STATUS_RUNNING,
-			Limit:  100,
-		})
+		runRecords, err := (application.GRPCPipelineRuns{Client: client}).ListPipelineRuns(cmd.Context(), "", flowctlpb.RunStatus_RUN_STATUS_RUNNING, 100)
 		if err != nil {
 			return err
 		}
 
-		rows := make([]cliout.Row, 0, len(resp.Runs))
-		for _, run := range resp.Runs {
+		rows := make([]cliout.Row, 0, len(runRecords))
+		for _, run := range runRecords {
 			rows = append(rows, runRow(run))
 		}
 
@@ -457,13 +561,13 @@ func formatEventCount(n int64) string {
 	}
 }
 
-func resolveRunID(ctx context.Context, client flowctlpb.ControlPlaneClient, runID string) (string, error) {
+func resolveRunID(ctx context.Context, runs application.PipelineRuns, runID string) (string, error) {
 	if runID == "" {
 		return "", fmt.Errorf("run id is required")
 	}
 
 	// Fast path: exact lookup succeeds.
-	run, err := client.GetPipelineRun(ctx, &flowctlpb.GetPipelineRunRequest{RunId: runID})
+	run, err := runs.GetPipelineRun(ctx, runID)
 	if err == nil {
 		// The id comes back over the wire and is echoed into later output, so
 		// it is sanitised like any other control-plane string (CLI-22).
@@ -471,21 +575,17 @@ func resolveRunID(ctx context.Context, client flowctlpb.ControlPlaneClient, runI
 	}
 
 	// Fallback: allow a unique prefix so operators can use the short IDs shown in tables.
-	resp, listErr := client.ListPipelineRuns(ctx, &flowctlpb.ListPipelineRunsRequest{Limit: -1})
+	allRuns, listErr := runs.ListPipelineRuns(ctx, "", flowctlpb.RunStatus_RUN_STATUS_UNKNOWN, -1)
 	if listErr != nil {
 		return "", fmt.Errorf("failed to resolve run id %q: %w", runID, listErr)
 	}
 
-	// Everything below is written by components flowctl did not start and is
-	// printed to a terminal, so strip control characters first (CLI-22).
-	// Remove this when the command is converted to internal/cliout, which
-	// sanitises at the point it formats a cell.
-	resp = sanitize.Message(resp)
-
+	// IDs can originate from registered components, so sanitize before returning
+	// the value to command output or subsequent RPC calls (CLI-22).
 	matches := make([]string, 0)
-	for _, candidate := range resp.Runs {
+	for _, candidate := range allRuns {
 		if strings.HasPrefix(candidate.RunId, runID) {
-			matches = append(matches, candidate.RunId)
+			matches = append(matches, sanitize.Line(candidate.RunId))
 		}
 	}
 
@@ -514,6 +614,8 @@ func init() {
 	pipelinesCmd.AddCommand(pipelinesListCmd)
 	pipelinesCmd.AddCommand(pipelinesRunsCmd)
 	pipelinesCmd.AddCommand(pipelinesRunInfoCmd)
+	pipelinesCmd.AddCommand(pipelinesWaitCmd)
+	pipelinesCmd.AddCommand(pipelinesEventsCmd)
 	pipelinesCmd.AddCommand(pipelinesStopCmd)
 	pipelinesCmd.AddCommand(pipelinesActiveCmd)
 
@@ -521,4 +623,9 @@ func init() {
 	pipelinesCmd.PersistentFlags().StringVar(&pipelinesControlPlaneAddr, "control-plane-address", "127.0.0.1", "Control plane address")
 	pipelinesCmd.PersistentFlags().IntVar(&pipelinesControlPlanePort, "control-plane-port", 8080, "Control plane port")
 	pipelinesRunsCmd.Flags().Int32Var(&pipelinesLimit, "limit", 10, "Maximum number of runs to show")
+	pipelinesWaitCmd.Flags().StringVar(&pipelinesWaitCondition, "for", string(application.RunConditionTerminal), "Condition: terminal, running, completed, failed, or stopped")
+	pipelinesWaitCmd.Flags().DurationVar(&pipelinesWaitTimeout, "timeout", 0, "Maximum time to wait (default: no timeout)")
+	pipelinesEventsCmd.Flags().BoolVar(&pipelinesEventsFollow, "follow", false, "Poll for new events until interrupted")
+	pipelinesEventsCmd.Flags().Uint64Var(&pipelinesEventsAfter, "after", 0, "Resume after this event sequence")
+	pipelinesEventsCmd.Flags().Int32Var(&pipelinesEventsLimit, "limit", 100, "Maximum number of events to read per poll")
 }
