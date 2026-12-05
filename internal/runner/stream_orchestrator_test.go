@@ -149,6 +149,7 @@ func TestFanOutFailuresAndCompletion(t *testing.T) {
 		})
 	}
 }
+
 func TestFanOutAcknowledgements(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

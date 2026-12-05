@@ -22,7 +22,7 @@ export COMPONENTS_BASE=/path/to/ttp-processor-demo
 | Component | Image | Description |
 |-----------|-------|-------------|
 | `stellar-live-source` | `docker.io/withobsrvr/stellar-live-source:v1.0.0` | Stellar blockchain live data source |
-| `duckdb-consumer` | `docker.io/withobsrvr/duckdb-consumer:v1.0.0` | DuckDB sink for writing events |
+| `duckdb-consumer` | `docker.io/withobsrvr/duckdb-consumer:v1.0.1` | DuckDB sink for writing events |
 
 ## Build Options
 
@@ -121,7 +121,7 @@ docker build \
 
 # duckdb-consumer
 docker build \
-    -t docker.io/withobsrvr/duckdb-consumer:v1.0.0 \
+    -t docker.io/withobsrvr/duckdb-consumer:v1.0.1 \
     -f docker/duckdb-consumer/Dockerfile \
     /path/to/duckdb-consumer
 ```

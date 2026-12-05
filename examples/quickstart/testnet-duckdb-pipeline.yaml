@@ -12,7 +12,7 @@ spec:
 
   sources:
     - id: stellar-source
-      type: stellar-live-source@v1.0.0
+      type: raw-ledger-source@0.2.6
       config:
         network_passphrase: "Test SDF Network ; September 2015"
         backend_type: RPC
@@ -21,14 +21,17 @@ spec:
 
   processors:
     - id: contract-events
-      type: contract-events-processor@v1.0.0
+      type: contract-events-processor@v0.1.8
       config:
         network_passphrase: "Test SDF Network ; September 2015"
+      env:
+        COMPONENT_ID: contract-events
+        PORT: ":50054"
       inputs: ["stellar-source"]
 
   sinks:
     - id: duckdb-sink
-      type: duckdb-consumer@v1.0.0
+      type: duckdb-consumer@v1.0.1
       config:
         database_path: ./stellar-pipeline.duckdb
       inputs: ["contract-events"]

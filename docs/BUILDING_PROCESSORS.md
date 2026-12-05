@@ -326,20 +326,23 @@ spec:
       type: stellar-live-source@v1.0.0
       config:
         network_passphrase: "Test SDF Network ; September 2015"
+      env:
+        COMPONENT_ID: contract-events
+        PORT: ":50054"
         backend_type: RPC
         rpc_endpoint: https://soroban-testnet.stellar.org
         start_ledger: 54000000
 
   processors:
     - id: contract-events
-      type: contract-events-processor@v1.0.0
+      type: contract-events-processor@v0.1.8
       inputs: ["stellar-source"]
       config:
         network_passphrase: "Test SDF Network ; September 2015"
 
   sinks:
     - id: duckdb-sink
-      type: duckdb-consumer@v1.0.0
+      type: duckdb-consumer@v1.0.1
       inputs: ["contract-events"]
       config:
         database_path: ./reference.duckdb

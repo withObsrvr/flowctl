@@ -9,16 +9,19 @@ spec:
         - config:
             network_passphrase: Test SDF Network ; September 2015
           id: contract-events
+          env:
+            COMPONENT_ID: contract-events
+            PORT: ":50054"
           inputs:
             - stellar-source
-          type: contract-events-processor@v1.0.0
+          type: contract-events-processor@v0.1.8
     sinks:
         - config:
             database_path: ./stellar-pipeline.duckdb
           id: duckdb-sink
           inputs:
             - contract-events
-          type: duckdb-consumer@v1.0.0
+          type: duckdb-consumer@v1.0.1
     sources:
         - config:
             backend_type: RPC

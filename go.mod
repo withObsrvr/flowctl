@@ -14,7 +14,7 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/viper v1.20.1
 	github.com/withObsrvr/flow-proto v0.1.3
-	github.com/withObsrvr/flowctl-sdk v0.1.5
+	github.com/withObsrvr/flowctl-sdk v0.1.6
 	go.etcd.io/bbolt v1.4.0
 	go.uber.org/zap v1.27.0
 	golang.org/x/sync v0.23.0

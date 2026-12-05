@@ -10,8 +10,8 @@
 #   CGO_ENABLED=1 go build -o bin/duckdb-consumer .
 #
 # Then:
-#   docker build -t docker.io/withobsrvr/duckdb-consumer:v1.0.0 \
-#     --build-arg VERSION=v1.0.0 --build-arg REVISION=$(git rev-parse HEAD) \
+#   docker build -t docker.io/withobsrvr/duckdb-consumer:v1.0.1 \
+#     --build-arg VERSION=v1.0.1 --build-arg REVISION=$(git rev-parse HEAD) \
 #     -f docker/duckdb-consumer/Dockerfile /path/to/duckdb-consumer
 
 FROM debian:bookworm-slim

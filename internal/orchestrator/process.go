@@ -63,6 +63,13 @@ func NewProcessOrchestrator(controlPlaneEndpoint string) (*ProcessOrchestrator, 
 	}, nil
 }
 
+// SetLogDir configures where child process stdout and stderr are written.
+func (p *ProcessOrchestrator) SetLogDir(logDir string) {
+	if logDir != "" {
+		p.logDir = logDir
+	}
+}
+
 // GetType returns the orchestrator type
 func (p *ProcessOrchestrator) GetType() string {
 	return TypeProcess

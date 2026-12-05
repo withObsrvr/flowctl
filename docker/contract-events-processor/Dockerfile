@@ -4,7 +4,7 @@
 # Build with:
 #   cd docker/contract-events-processor
 #   bash build-in-docker.sh
-#   docker build --no-cache -t withobsrvr/contract-events-processor:v1.0.0 .
+#   docker build --no-cache -t withobsrvr/contract-events-processor:v0.1.8 .
 
 FROM scratch
 

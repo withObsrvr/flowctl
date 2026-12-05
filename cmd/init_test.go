@@ -57,3 +57,25 @@ func TestGenerateIntentUsesArchiveRPCForMainnet(t *testing.T) {
 		t.Fatalf("expected mainnet rpc_endpoint %q, got %q", want, got)
 	}
 }
+
+func TestGenerateIntentConfiguresContractEventsProcessorForProcessRunner(t *testing.T) {
+	intent := generateIntent("stellar-pipeline", "stellar-ledger", "duckdb", "testnet", "123", "", "stellar")
+	spec, ok := intent["spec"].(map[string]interface{})
+	if !ok {
+		t.Fatalf("spec missing or wrong type")
+	}
+	processors, ok := spec["processors"].([]map[string]interface{})
+	if !ok || len(processors) != 1 {
+		t.Fatalf("expected one processor, got %#v", spec["processors"])
+	}
+	env, ok := processors[0]["env"].(map[string]string)
+	if !ok {
+		t.Fatalf("processor env missing or wrong type: %#v", processors[0]["env"])
+	}
+	if env["COMPONENT_ID"] != "contract-events" {
+		t.Errorf("COMPONENT_ID = %q, want contract-events", env["COMPONENT_ID"])
+	}
+	if env["PORT"] != ":50054" {
+		t.Errorf("PORT = %q, want :50054", env["PORT"])
+	}
+}
