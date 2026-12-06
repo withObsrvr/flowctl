@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{ page.description | escape }}">
+  <title>{{ page.title | escape }} · flowctl</title>
+  <link rel="stylesheet" href="assets/flowctl-docs.css">
+  <link rel="stylesheet" href="assets/markdown-pages.css">
+</head>
+<body id="top">
+  <div class="layout">
+    <aside class="sidebar" aria-label="Documentation">
+      <a class="brand" href="index.html"><span>flowctl</span></a>
+      <div class="sidebar-group"><div class="sidebar-title">Documentation</div><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build Stellar indexers</a><a href="flowctl-vs-nebu.html">flowctl and Nebu</a><a href="building-indexers-with-stellar-sdk.html">Full indexer guide</a></div>
+      <div class="sidebar-group"><div class="sidebar-title">For agents</div><a href="llms.txt">Documentation index</a><a href="https://raw.githubusercontent.com/withObsrvr/flowctl/main/docs/SKILL.md">Agent instructions ↗</a></div>
+      <a href="https://github.com/withobsrvr/flowctl">GitHub ↗</a>
+    </aside>
+    <main class="doc-content">
+      <div class="eyebrow">flowctl documentation</div>
+      {{ content }}
+      <footer class="footer"><a href="index.html">Home</a><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build indexers</a><a href="flowctl-vs-nebu.html">flowctl and Nebu</a><a href="llms.txt">For AI agents</a><a href="https://github.com/withobsrvr/flowctl">GitHub</a></footer>
+    </main>
+  </div>
+  <script>
+    document.querySelectorAll('.doc-content pre').forEach((pre, index) => {
+      const block = pre.parentElement;
+      if (block) block.classList.add('code');
+      if (!block || block.querySelector('.copy-btn')) return;
+      const button = document.createElement('button');
+      button.type = 'button'; button.className = 'copy-btn'; button.textContent = 'Copy';
+      button.setAttribute('aria-label', `Copy code example ${index + 1}`);
+      button.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(pre.textContent.trim()); button.textContent = 'Copied'; }
+        catch { button.textContent = 'Copy unavailable'; }
+        window.setTimeout(() => { button.textContent = 'Copy'; }, 1600);
+      });
+      block.appendChild(button);
+    });
+  </script>
+</body>
+</html>

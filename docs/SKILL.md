@@ -9,8 +9,9 @@ Use these documents as the current user-facing source of truth:
 
 - [Quickstart](https://flowctl.withobsrvr.com/quickstart.html)
 - [Build Stellar indexers with flowctl and the Stellar SDK](https://flowctl.withobsrvr.com/indexers.html)
-- [Complete indexer guide (Markdown)](https://flowctl.withobsrvr.com/building-indexers-with-stellar-sdk.md)
-- [flowctl and Nebu](https://flowctl.withobsrvr.com/flowctl-vs-nebu.md)
+- [Complete indexer guide](https://flowctl.withobsrvr.com/building-indexers-with-stellar-sdk.html)
+- [Complete indexer guide source (raw Markdown)](https://raw.githubusercontent.com/withObsrvr/flowctl/main/docs/building-indexers-with-stellar-sdk.md)
+- [flowctl and Nebu](https://flowctl.withobsrvr.com/flowctl-vs-nebu.html)
 - [Configuration reference](https://flowctl.withobsrvr.com/configuration.md)
 - [Component authoring guide](https://flowctl.withobsrvr.com/building-components.md)
 - [CLI engineering profile and contracts](https://flowctl.withobsrvr.com/engineering-profile.md)

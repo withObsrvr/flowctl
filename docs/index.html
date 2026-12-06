@@ -15,7 +15,7 @@
       <a class="brand" href="index.html"><span>flowctl</span><span class="version">v0.0.12</span></a>
       <div class="sidebar-group"><div class="sidebar-title">Get started</div><a href="#top">Introduction</a><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a></div>
       <div class="sidebar-group"><div class="sidebar-title">Operate</div><a href="#workflow">Operator workflow</a><a href="#troubleshooting">Troubleshooting</a></div>
-      <div class="sidebar-group"><div class="sidebar-title">Learn more</div><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build Stellar indexers</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="llms.txt">For AI agents</a><a href="../README.md">README</a></div>
+      <div class="sidebar-group"><div class="sidebar-title">Learn more</div><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build Stellar indexers</a><a href="flowctl-vs-nebu.html">flowctl and nebu</a><a href="llms.txt">For AI agents</a><a href="../README.md">README</a></div>
       <a href="https://github.com/withobsrvr/flowctl">GitHub ↗</a>
     </aside>
     <main>
@@ -95,7 +95,7 @@ flowctl pipelines stop &lt;run-id&gt;</pre></div>
 
       <section id="troubleshooting" class="stack">
         <div class="eyebrow">Troubleshooting</div><h2>Common first-run issues</h2>
-        <div class="grid">
+        <div class="grid three">
           <article class="card"><h3>Port already in use</h3><div class="code"><pre>flowctl run --control-plane-port 0 stellar-pipeline.yaml</pre></div><p>Or choose a fixed port and use that address and port for status commands.</p></article>
           <article class="card"><h3>Component download failed</h3><div class="code"><pre>flowctl run stellar-pipeline.yaml --log-level=debug</pre></div><p>The first run needs internet access to pull component images from Docker Hub. flowctl extracts and caches their binaries under <code>~/.flowctl/</code>; a local Docker daemon is not required.</p></article>
           <article class="card"><h3>DuckDB CLI missing</h3><p>The pipeline still works without the DuckDB CLI. Install <code>duckdb</code> separately to query its output from your shell.</p></article>
@@ -106,7 +106,7 @@ programs.nix-ld.libraries = with pkgs; [
           <article class="card"><h3>Status cannot connect</h3><div class="code"><pre>flowctl status --control-plane-address 127.0.0.1 --control-plane-port 9090</pre></div><p>Use the address and port where the pipeline’s control plane is listening.</p></article>
         </div>
       </section>
-      <footer class="footer"><a href="../README.md">README</a><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build indexers</a><a href="init-command.md">init reference</a><a href="flowctl-vs-nebu.md">flowctl and nebu</a><a href="llms.txt">For AI agents</a><a href="https://github.com/withobsrvr/flowctl">GitHub</a></footer>
+      <footer class="footer"><a href="../README.md">README</a><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build indexers</a><a href="init-command.md">init reference</a><a href="flowctl-vs-nebu.html">flowctl and nebu</a><a href="llms.txt">For AI agents</a><a href="https://github.com/withobsrvr/flowctl">GitHub</a></footer>
     </main>
   </div>
   <script>

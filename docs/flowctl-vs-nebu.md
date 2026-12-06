@@ -1,3 +1,9 @@
+---
+layout: docs
+title: When to use flowctl and Nebu
+description: Compare flowctl, Nebu, and the Stellar Ingest SDK, and learn how their component contracts fit together.
+---
+
 # When to use flowctl and nebu
 
 flowctl and nebu solve different parts of working with Stellar data. Nebu makes
@@ -80,8 +86,8 @@ nebu command pipeline to flowctl is not necessarily a configuration-only
 change.
 
 For a practical mapping of Nebu examples to flowctl components and a guide to
-building an SDK-backed processor, see
-[`building-indexers-with-stellar-sdk.md`](./building-indexers-with-stellar-sdk.md).
+building an SDK-backed processor, see the
+[Stellar indexer guide](https://flowctl.withobsrvr.com/building-indexers-with-stellar-sdk.html).
 
 ## What flowctl provides today
 
@@ -115,6 +121,6 @@ gRPC component contract.
 - **Use both:** prove the event shape with nebu, then build or select a flowctl
   component adapter when you need the flowctl run and health view.
 
-See the [flowctl quick start](../README.md#quick-start),
-[starter pipeline guide](../examples/quickstart/README.md), and
-[processor-building guide](BUILDING_PROCESSORS.md).
+See the [flowctl quick start](https://flowctl.withobsrvr.com/quickstart.html),
+[starter indexer guide](https://flowctl.withobsrvr.com/indexers.html), and
+[processor-building guide](https://flowctl.withobsrvr.com/BUILDING_PROCESSORS.html).

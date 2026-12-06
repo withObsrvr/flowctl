@@ -1,3 +1,9 @@
+---
+layout: docs
+title: Build a Stellar indexer with the SDK and run it with flowctl
+description: Map Nebu examples to flowctl and build Stellar SDK-backed indexers with compatible pipeline components.
+---
+
 # Build a Stellar indexer with the SDK and run it with flowctl
 
 The Stellar Ingest SDK and flowctl solve different parts of an indexer:
@@ -170,8 +176,8 @@ behavior. That source must serialize ledger close metadata into the shared
 ## Further reading
 
 - [Nebu examples and processor model](https://nebu.withobsrvr.com/)
-- [Build processors for flowctl](BUILDING_PROCESSORS.md)
-- [Build flowctl components](building-components.md)
-- [Flowctl and Nebu: where each fits](flowctl-vs-nebu.md)
+- [Build processors for flowctl](https://flowctl.withobsrvr.com/BUILDING_PROCESSORS.html)
+- [Build flowctl components](https://flowctl.withobsrvr.com/building-components.html)
+- [Flowctl and Nebu: where each fits](https://flowctl.withobsrvr.com/flowctl-vs-nebu.html)
 - [Stellar Ingest SDK architecture](https://developers.stellar.org/docs/data/indexers/build-your-own/ingest-sdk/developer_guide/architecture)
 - [Stellar SDK transaction statistics example](https://developers.stellar.org/docs/data/indexers/build-your-own/ingest-sdk/examples/transaction_statistics)
