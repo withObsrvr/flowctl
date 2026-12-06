@@ -105,7 +105,7 @@ Examples:
 				}
 				time.Sleep(time.Duration(statusWatchInterval) * time.Second)
 				if colorEnabled() {
-					fmt.Print("\033[H\033[2J") // Clear screen
+					fmt.Fprint(p.Out(), "\033[H\033[2J") // Clear screen
 				}
 			}
 		}

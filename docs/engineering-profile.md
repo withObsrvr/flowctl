@@ -6,7 +6,7 @@ Profile for [OBSRVR Engineering Standard](https://github.com/withObsrvr/ways-of-
 |---|---|
 | Repo | `github.com/withobsrvr/flowctl` |
 | Owner | Tillman Mosley III (sole maintainer) |
-| Current release | `v0.0.12` (pre-1.0) |
+| Current release | See the latest repository tag (pre-1.0) |
 | Licence | MPL-2.0 (`LICENSE`) |
 | Profile last reviewed | 2026-10-20 |
 | Conformance assessed at | branch `chore/engineering-standard-conformance` |
@@ -42,7 +42,7 @@ a recorded supported-consumer range or deprecation policy yet — closing that i
 
 | Contract | Source of truth | Version | Consumers | Status |
 |---|---|---|---|---|
-| CLI grammar, flags and arguments | `cmd/**`, cobra definitions | v0.0.12 | Operators, CI jobs, `obsrvr` umbrella CLI | Unstable; pre-1.0 |
+| CLI grammar, flags and arguments | `cmd/**`, cobra definitions | pre-1.0 | Operators, CI jobs, `obsrvr` umbrella CLI | Unstable; pre-1.0 |
 | CLI exit codes | `internal/exitcode` | v1 ([ADR 0001](adr/0001-cli-output-and-exit-code-contract.md)) | Any script branching on failure | Live |
 | CLI `--output json` / NDJSON shapes | `internal/cliout` schema ids | `flowctl.<noun>.v1` | Scripts, agents | Live — every record-producing command converted |
 | Pipeline config format (`apiVersion: flowctl/v1`) | `schemas/cue/schema.cue` | `flowctl/v1` | Pipeline authors, `translate`, `run`, `validate` | Live; enforced by `internal/apiversion` on every path |
@@ -64,11 +64,13 @@ processors flowctl runs.
 These tighten the standard for flowctl. They are rules, not aspirations — a change that
 breaks one needs an ADR.
 
-- **FC-1 Standalone ingestion never depends on the control plane.** A pipeline that has
-  started MUST continue to run, process and checkpoint when the control plane is
-  unreachable. Loss of the control plane degrades observability, never delivery. This is
-  the load-bearing rule of the whole repo (P-8) and every change to
-  `internal/runner` and `pkg/console/heartbeat` is reviewed against it.
+- **FC-1 Keep event delivery on the data plane.** The runner uses control-plane
+  registration to discover component endpoints and establish streams. Once wired, event
+  forwarding is component-to-component; it does not route events through the control
+  plane. The control plane still owns run-state and health reporting, so an outage can
+  interrupt setup or observability. Flowctl does not own component checkpoints and makes
+  no checkpoint durability guarantee. See `internal/runner/stream_orchestrator.go` and
+  `internal/runner/pipeline_runner.go`.
 - **FC-2 Events carry provenance.** Every event crossing a component boundary MUST carry
   its type and version, the network, the ledger it derives from, a correlation ID and a
   resumable cursor (DATA-6, DATA-7). Carried in the envelope, not in free-form metadata.
@@ -80,12 +82,12 @@ breaks one needs an ADR.
   produce the same component lifecycle, the same run states and the same exit behaviour.
   Any divergence is a bug, and a fix needs a test covering both (extends TEST-2.5 parity
   to the orchestrator axis).
-- **FC-5 The control plane is a trust boundary.** It accepts registrations from processes
-  flowctl did not start. Everything it receives — service names, metadata, relayed errors
-  — is untrusted input and MUST be sanitised before it reaches a terminal (CLI-22), a log
-  or persisted state. Commands rendering through `internal/cliout` get this at the point a
-  cell is formatted; commands not yet converted call `sanitize.Message` on each
-  control-plane response, and MUST drop that call only when they move to `cliout`.
+- **FC-5 Treat component registrations as untrusted input.** Sanitize values when rendering
+  human-readable terminal output (`internal/cliout`, `cmd/status.go`, and `cmd/dashboard.go`).
+  Machine-readable output preserves the original data; `encoding/json` escapes control
+  characters. Registration metadata is stored as received, so do not claim it is sanitized
+  at persistence boundaries. See `internal/cliout/cliout_test.go` and
+  `internal/api/control_plane.go`.
 - **FC-6 Run IDs are stable and public.** A run ID, once issued, identifies that run for
   the life of the store and appears in every surface that mentions the run (CLI-4).
 
@@ -147,7 +149,7 @@ the register reads as a history rather than only a backlog.
 | GAP-6 | Three disagreeing `apiVersion` validators; `flowctl run` accepted `v99` | VER-7 | 2 | **Closed** — `internal/apiversion`, with a test asserting the Go pattern matches the CUE schema |
 | GAP-7 | Proto package is `flowctl`, not `flowctl.v1`; no buf | DATA-5, VER-5, API-1 | 2 | **Partial** — `buf lint`/`buf breaking`/generated-code check in CI; rename deferred under [ADR 0002](adr/0002-defer-protobuf-package-versioning.md) |
 | GAP-8 | BoltDB store records no format version, so an upgrade cannot migrate | VER-7 | 3 | **Closed** — schema v3, atomic migration from unversioned stores, future-version refusal; [ADR 0003](adr/0003-durable-run-events-and-store-versioning.md) |
-| GAP-9 | No control-character sanitisation of component-supplied strings | CLI-22, FC-5 | 2 | **Closed** — `internal/sanitize` for formatted values plus `sanitize.Message` at every command's control-plane ingress, fuzzed, and verified end-to-end against a service registered under a hostile name |
+| GAP-9 | Terminal safety for component-supplied strings | CLI-22, FC-5 | 2 | **Closed for terminal rendering** — `cliout` sanitizes formatted cells and status/dashboard sanitize human terminal output. JSON preserves data and relies on JSON escaping. Registration metadata is retained as received in storage. See `internal/cliout/cliout_test.go`; do not interpret closure as sanitizing persisted input. |
 | GAP-10 | Merge gate missing gofmt, staticcheck, govulncheck, secret scanning, `-race`, buf | §9 merge gate | 2 | **Closed** — found a real data race on its first run |
 | GAP-11 | Unsigned tags, no SBOM or provenance, non-reproducible builds | VER-12, SEC-10, BUILD-3 | 5 | **Partial** — `-trimpath`, commit-date stamping and `make verify-repro` done; signing and SBOM wired into the release workflow but unproven until the next tag |
 | GAP-12 | Control plane has no authentication, authorization, actor identity or audit log | SEC-1–4 | 4 | Open — **largest remaining gap** |

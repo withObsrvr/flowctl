@@ -3,7 +3,7 @@
 **Status:** Proposed implementation roadmap  
 **Scope:** flowctl CLI, application services, control plane, resource contracts,
 storage, process runtime, and operator-facing automation  
-**Audience:** Maintainers and contributors planning work after `v0.0.12`
+**Audience:** Maintainers planning future CLI and application work
 
 ## Purpose
 
@@ -18,30 +18,20 @@ The guiding principle is:
 > predictable state machines, and resumable events. Make the CLI the first and
 > best client of that system.
 
-## Implementation baseline (2026-12-05)
+## Implemented foundation
 
-The first run-focused foundation is now implemented: CLI run list/get/stop,
-wait, and lifecycle-event queries use an internal typed run-operation adapter;
-`pipelines wait` supports context cancellation and timeout; lifecycle events
-are committed atomically with run updates and can be resumed by sequence; and
-BoltDB schema v3 migrates the original unversioned store atomically. Event
-following currently polls the additive gRPC event-list RPC. The wider service
-boundary, API-package versioning, structured error envelope, health/readiness,
-and full contract-test matrix remain roadmap work. The API package rename stays
-deferred under ADR 0002.
+The initial run-focused foundation is implemented. Its behavior is defined by the
+application, CLI, storage, and runner code and their tests, rather than repeated here:
 
-This document turns broad CLI and application-design guidance into a roadmap
-that fits flowctl's current architecture. It preserves the flagship scope:
+- typed run queries and waits: [`internal/application/pipeline_runs.go`](../internal/application/pipeline_runs.go)
+- CLI run list/get/stop/wait/events: [`cmd/pipelines.go`](../cmd/pipelines.go)
+- exit-code mapping: [`internal/exitcode`](../internal/exitcode)
+- versioned JSON/NDJSON output: [`internal/cliout`](../internal/cliout)
+- lifecycle event persistence and store migration: [`internal/storage/bolt.go`](../internal/storage/bolt.go) and [`docs/adr/0003-durable-run-events-and-store-versioning.md`](adr/0003-durable-run-events-and-store-versioning.md)
+- stream wiring and supervised delivery: [`internal/runner/stream_orchestrator.go`](../internal/runner/stream_orchestrator.go)
 
-- `flowctl/v1` pipeline definitions;
-- process orchestration as the primary runtime;
-- embedded control plane as the default local experience;
-- external control plane as a secondary advanced mode;
-- supervised gRPC delivery through sources, processors, and sinks;
-- pipeline run history, health, failure context, and operator control.
-
-It does not make arbitrary DAG execution, container orchestration, or a hosted
-multi-tenant service prerequisites for improving the current product.
+Event follow currently polls the additive gRPC event-list RPC. API package versioning
+remains deferred under [ADR 0002](adr/0002-defer-protobuf-package-versioning.md).
 
 ## Product boundary
 
@@ -74,26 +64,9 @@ Flowctl owns production lifecycle and operational state.
 
 ## Existing foundations
 
-Flowctl is not starting from zero. It already has:
-
-- pipeline definitions and validation;
-- pipeline run IDs and persistent run records;
-- explicit run states;
-- component registration and heartbeats;
-- component health data;
-- process and embedded-control-plane operation;
-- external control-plane connectivity;
-- supervised source, processor, and sink delivery;
-- first-error cancellation across stream edges;
-- bounded completion and sink acknowledgement checks;
-- direct source-to-sink routing;
-- structured, credential-free delivery failure records;
-- chunk resources for bounded historical work;
-- operator commands for active runs, run information, and stop;
-- global context, namespace, output, configuration, and noninteractive flags;
-- synthetic process-level integration coverage.
-
-The next step is to make those pieces one consistent application contract.
+Implementation status belongs with the code and executable tests linked above. This
+roadmap tracks remaining product decisions and work; it does not maintain a second
+feature inventory.
 
 ## Core design principles
 
@@ -273,262 +246,15 @@ Use table-driven transition tests as the executable specification.
 
 ## Prioritized implementation plan
 
-### Priority 1: Define application services and thin CLI adapters
+### Delivered priorities 1–6
 
-#### Problem
-
-Current Cobra handlers often create gRPC connections, use background contexts,
-query the control plane, transform domain state, and render directly to global
-stdout. This makes embedded and remote behavior harder to keep consistent.
-
-#### Work
-
-- Introduce internal typed services for run queries and mutations.
-- Introduce a typed client interface implemented by embedded and gRPC clients.
-- Move run-ID resolution, filtering, stop semantics, and state validation out
-  of Cobra handlers.
-- Thread `cmd.Context()` through every operation instead of creating
-  `context.Background()` in command paths.
-- Inject clocks and storage where state transition tests require determinism.
-- Keep orchestration internals private until an external Go API is justified.
-- Use `cmd.OutOrStdout()` and `cmd.ErrOrStderr()` through renderers.
-
-#### Acceptance criteria
-
-- Pipeline list/get/stop behavior can be tested without Cobra and without a
-  live TCP listener.
-- The same service tests run against memory and persistent storage.
-- Embedded and external clients pass shared contract tests.
-- No command-specific business rule exists only in a renderer.
-
-### Priority 2: Establish stable CLI exit codes and structured errors
-
-#### Problem
-
-The root command currently maps every error to exit code 1 and human prose.
-Automation cannot distinguish invalid configuration, unavailable control plane,
-not-found resources, conflicts, failed runs, authorization, or interruption.
-
-#### Proposed exit classes
-
-The exact values require a compatibility decision, but the contract should
-distinguish:
-
-- success;
-- general execution failure;
-- invalid usage/configuration;
-- not found;
-- unavailable dependency/control plane;
-- conflict or illegal state transition;
-- authentication/authorization failure when remote security exists;
-- pipeline run failed;
-- interruption (conventionally 130 for SIGINT).
-
-#### Structured error
-
-```json
-{
-  "_schema": "flowctl.error.v1",
-  "code": "pipeline_run_failed",
-  "exit_code": 7,
-  "operation": "pipeline.run",
-  "resource": {"type": "pipeline_run", "id": "..."},
-  "message": "Pipeline delivery failed",
-  "details": {"edge": "source -> sink", "cause": "unavailable"},
-  "correlation_id": "..."
-}
-```
-
-#### Work
-
-- Create typed domain/application errors with stable string codes.
-- Map gRPC status codes and local errors into the same taxonomy.
-- Add a stable JSON error mode on stderr.
-- Redact pipeline environment values and credentials.
-- Preserve safe structured delivery failure details.
-- Document whether component logs may precede the terminal JSON record; prefer a
-  dedicated diagnostics stream/file when strict parsing is required.
-
-#### Acceptance criteria
-
-- Exit-code behavior is table-tested at the CLI boundary.
-- Embedded and remote forms of the same failure yield the same code.
-- interruption is never reported as pipeline failure;
-- stdout remains a valid selected output format on errors.
-
-### Priority 3: Stabilize machine-readable output
-
-#### Problem
-
-The root advertises `table|yaml|json|wide`, but individual commands do not
-consistently honor the global output flag. Human tables and protobuf-derived
-JSON are not yet defined as stable CLI contracts.
-
-#### Work
-
-- Inventory every command and supported output format.
-- Centralize renderers for table, wide, JSON, YAML, and NDJSON.
-- Define versioned envelopes such as:
-  - `flowctl.pipeline_list.v1`;
-  - `flowctl.pipeline_run.v1`;
-  - `flowctl.component_list.v1`;
-  - `flowctl.chunk_list.v1`;
-  - `flowctl.status.v1`.
-- Define pagination fields even if the first local implementation returns one
-  page.
-- Use stable enum strings rather than Go/protobuf debug formatting.
-- Preserve exact IDs in machine output; truncation is human presentation only.
-- Define null/omitted behavior for timestamps, metrics, and failures.
-- Make empty results successful with an empty collection.
-- Add JSON Schema or equivalent contract tests.
-
-#### Compatibility strategy
-
-Do not silently change existing JSON shapes. Introduce explicit versioned
-formats or document a pre-1.0 migration and deprecation window.
-
-#### Acceptance criteria
-
-- Every read command honors documented output formats.
-- JSON/YAML contain no ANSI escapes, progress lines, or logger output.
-- Contract tests cover unknown fields and enum stability.
-- human and machine renderers consume the same typed results.
-
-### Priority 4: Implement `pipeline wait` — initial implementation delivered
-
-#### Goal
-
-Replace arbitrary sleeps and polling loops with an explicit synchronization
-primitive.
-
-#### Proposed interface
-
-```bash
-flowctl pipeline wait <run-id> --for running --timeout 2m
-flowctl pipeline wait <run-id> --for terminal --timeout 30m
-flowctl pipeline wait <run-id> --for completed --output json
-```
-
-If the existing plural `pipelines` group remains canonical, use
-`flowctl pipelines wait`. Settle singular/plural command organization before
-adding aliases that become permanent.
-
-#### Conditions
-
-- `starting`, `running`, `completed`, `failed`, `stopped`, or `terminal`;
-- optionally component-health readiness after its semantics are precise;
-- never a vague `ready` condition without a documented definition.
-
-#### Semantics
-
-- returns 0 only when the requested condition is satisfied;
-- a run reaching an incompatible terminal state returns a typed nonzero result;
-- timeout differs from run failure and user interruption;
-- deleting or losing the resource is not success;
-- remote watch may be used later, but bounded polling is acceptable initially;
-- polling includes backoff and honors context cancellation.
-
-#### Acceptance criteria
-
-- process integration tests cover success, failure, stopped, timeout, and
-  interruption;
-- scripts no longer require fixed sleeps in the flagship workflow;
-- machine output returns the final observed resource.
-
-### Priority 5: Add a durable lifecycle event model — run events delivered
-
-#### Goal
-
-Let clients understand how resources reached their current state and react to
-changes without scraping logs or repeatedly listing resources.
-
-#### Event envelope
-
-```json
-{
-  "_schema": "flowctl.event.v1",
-  "event_id": "...",
-  "sequence": 42,
-  "occurred_at": "2026-10-14T14:00:00Z",
-  "type": "pipeline.run.failed",
-  "resource": {"type": "pipeline_run", "id": "..."},
-  "pipeline_id": "...",
-  "run_id": "...",
-  "operation_id": "...",
-  "correlation_id": "...",
-  "data": {}
-}
-```
-
-#### Initial event names
-
-- `pipeline.run.created`;
-- `pipeline.run.starting`;
-- `pipeline.run.running`;
-- `pipeline.run.completed`;
-- `pipeline.run.failed`;
-- `pipeline.run.stop_requested`;
-- `pipeline.run.stopped`;
-- `component.registered`;
-- `component.health_changed`;
-- `delivery.edge_failed`;
-- chunk lifecycle events matching committed transitions.
-
-#### Durability rules
-
-- Events describe committed state transitions.
-- Event IDs and per-stream sequence numbers are stable.
-- Storage commits state and its event atomically, or uses an outbox pattern that
-  guarantees eventual publication without inventing events.
-- Retention and compaction are explicit.
-- Events contain bounded metadata and no secrets.
-- Event history is operational metadata, not the high-volume pipeline data
-  plane.
-
-#### Acceptance criteria
-
-- Restarting the control plane does not erase retained lifecycle history.
-- Tests prove state/event atomicity under injected storage failure.
-- Duplicate delivery is tolerated through stable event IDs.
-- Event order is defined per resource or journal, not implied globally without
-  evidence.
-
-### Priority 6: Add event listing and follow — polling implementation delivered
-
-#### Proposed interface
-
-```bash
-flowctl pipelines events <run-id>
-flowctl pipelines events <run-id> --follow
-flowctl pipelines events <run-id> --after <cursor> --output ndjson
-```
-
-#### Snapshot-plus-watch contract
-
-A client must be able to:
-
-1. request the current resource and a corresponding event cursor;
-2. subscribe after that cursor;
-3. receive every subsequent committed event without a snapshot/watch race;
-4. reconnect using the last acknowledged cursor.
-
-The first implementation may use a gRPC server stream. A future browser-facing
-adapter may translate the same application event stream to SSE or WebSocket.
-
-#### Backpressure and retention
-
-- Slow event clients must not block pipeline delivery.
-- Use bounded subscriber buffers and disconnect lagging clients with a resumable
-  cursor/error.
-- Return a typed cursor-expired response when retention has removed history.
-- Keep event payloads small and schema-versioned.
-
-#### Acceptance criteria
-
-- follow works across control-plane restart when history is retained;
-- reconnect produces no gaps and consumers can deduplicate repeats;
-- NDJSON stdout contains events only;
-- Ctrl+C exits as interruption without changing run state.
+The first six roadmap items have working foundations: typed run operations, stable exit
+codes, versioned machine output, run waiting, durable lifecycle events, and event listing
+and polling follow. Their contracts and limitations are documented at the implementation
+links in [Implemented foundation](#implemented-foundation). Remaining gaps include a
+shared embedded/remote contract suite, structured machine-readable errors, a watch RPC
+with snapshot/cursor semantics, and broader conformance coverage. Do not treat those
+capabilities as delivered merely because an initial implementation exists.
 
 ### Priority 7: Make start/stop idempotent and operation-aware
 

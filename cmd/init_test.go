@@ -1,6 +1,22 @@
 package cmd
 
-import "testing"
+import (
+	"bufio"
+	"bytes"
+	"strings"
+	"testing"
+)
+
+func TestPromptNetworkDefaultsToTestnet(t *testing.T) {
+	previous := wizardOut
+	t.Cleanup(func() { wizardOut = previous })
+	var output bytes.Buffer
+	wizardOut = &output
+
+	if got := promptNetwork(bufio.NewReader(strings.NewReader("\n"))); got != "testnet" {
+		t.Fatalf("empty network selection = %q, want testnet", got)
+	}
+}
 
 func TestResolveInitPreset(t *testing.T) {
 	tests := []struct {
