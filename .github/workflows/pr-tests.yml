@@ -46,7 +46,7 @@ jobs:
       - name: staticcheck
         uses: dominikh/staticcheck-action@v1
         with:
-          version: latest
+          version: v0.8.2
           install-go: false
 
   test:
