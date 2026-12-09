@@ -1,0 +1,43 @@
+apiVersion: flowctl/v1
+kind: Pipeline
+metadata:
+  name: trustless-work-fees-backfill
+  description: Index successful Stellar Asset Contract fee transfers into DuckDB
+
+spec:
+  driver: process
+  sources:
+    - id: stellar-source
+      type: raw-ledger-source@0.2.7
+      config:
+        network_passphrase: "Public Global Stellar Network ; September 2015"
+        backend_type: ARCHIVE
+        archive_storage_type: S3
+        archive_bucket_name: aws-public-blockchain
+        archive_path: v1.1/stellar/ledgers/pubnet
+        aws_region: us-east-2
+        start_ledger: __START_LEDGER__
+        end_ledger: __END_LEDGER__
+
+  processors:
+    - id: trustless-work-fee-indexer
+      command: ["./bin/fee-processor"]
+      inputs: ["stellar-source"]
+      env:
+        COMPONENT_ID: trustless-work-fee-indexer
+        NETWORK_PASSPHRASE: "Public Global Stellar Network ; September 2015"
+        FEE_ACCOUNT: GBWWSOATPLIC72ZBOIM7WJCT7VCAHNWW4QUBZ2H4FORMCCIUM5ZVKSZN
+        ENABLE_FLOWCTL: "true"
+        PORT: ":50054"
+        HEALTH_PORT: "18082"
+
+  sinks:
+    - id: duckdb-sink
+      command: ["./bin/duckdb-sink"]
+      inputs: ["trustless-work-fee-indexer"]
+      env:
+        COMPONENT_ID: duckdb-sink
+        DUCKDB_PATH: ./trustless-work-fees.duckdb
+        ENABLE_FLOWCTL: "true"
+        PORT: ":50053"
+        HEALTH_PORT: "18083"
