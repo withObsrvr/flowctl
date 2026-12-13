@@ -68,8 +68,10 @@ breaks one needs an ADR.
   registration to discover component endpoints and establish streams. Once wired, event
   forwarding is component-to-component; it does not route events through the control
   plane. The control plane still owns run-state and health reporting, so an outage can
-  interrupt setup or observability. Flowctl does not own component checkpoints and makes
-  no checkpoint durability guarantee. See `internal/runner/stream_orchestrator.go` and
+  interrupt setup or observability. Ordinary gRPC and stdio do not carry a checkpoint
+  guarantee. The opt-in bounded stdio mode verifies terminal source and sink receipts
+  without routing data through the control plane (ADR 0004); it does not yet persist a
+  recovery checkpoint. See `internal/runner/stream_orchestrator.go` and
   `internal/runner/pipeline_runner.go`.
 - **FC-2 Events carry provenance.** Every event crossing a component boundary MUST carry
   its type and version, the network, the ledger it derives from, a correlation ID and a

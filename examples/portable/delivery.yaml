@@ -1,0 +1,16 @@
+apiVersion: flowctl/v1
+kind: Pipeline
+metadata:
+  name: portable-committed-delivery
+spec:
+  driver: stdio
+  delivery:
+    stream: testnet:fixture
+    from: 1
+    through: 6
+  sources:
+    - id: origin
+      command: ["python3", "examples/portable/delivery_fixture.py", "source"]
+  sinks:
+    - id: sqlite
+      command: ["python3", "examples/portable/delivery_fixture.py", "sink", "portable-delivery.db"]
