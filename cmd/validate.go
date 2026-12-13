@@ -6,8 +6,8 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/withobsrvr/flowctl/internal/cliout"
 	"github.com/withobsrvr/flowctl/internal/exitcode"
-	"github.com/withobsrvr/flowctl/internal/runner"
 	"github.com/withobsrvr/flowctl/internal/portable"
+	"github.com/withobsrvr/flowctl/internal/runner"
 	"github.com/withobsrvr/flowctl/internal/validator"
 )
 
@@ -68,10 +68,16 @@ Examples:
 		if pipeline.Spec.Driver == portable.Driver {
 			_, err := portable.Stages(pipeline)
 			if err != nil {
-				_ = emitResult(p, pipelineFile, validationRecord{Valid:false, Errors:[]map[string]any{{"field":"spec", "message":err.Error()}}},err.Error())
-				return exitcode.Errorf(exitcode.DataInvalid,"stdio pipeline invalid: %v",err)
+				rec := validationRecord{
+					Valid: false,
+					Errors: []map[string]any{{"field": "spec", "message": err.Error()}},
+				}
+				if emitErr := emitResult(p, pipelineFile, rec, err.Error()); emitErr != nil {
+					return emitErr
+				}
+				return exitcode.Errorf(exitcode.DataInvalid, "stdio pipeline invalid: %v", err)
 			}
-			return emitResult(p,pipelineFile,validationRecord{Valid:true},"Valid stdio pipeline (process-only; no gRPC control plane)")
+			return emitResult(p, pipelineFile, validationRecord{Valid: true}, "Valid stdio pipeline (process-only; no gRPC control plane)")
 		}
 
 		result := validator.NewValidator(pipeline).Validate()
