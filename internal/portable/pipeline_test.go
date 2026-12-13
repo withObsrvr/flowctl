@@ -1,71 +1,91 @@
 package portable
 
 import (
- "context"
- "os"
- "path/filepath"
- "strings"
- "testing"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
 
- "github.com/withobsrvr/flowctl/internal/model"
+	"github.com/withobsrvr/flowctl/internal/model"
 )
 
 func pipeline(source, transform, sink model.Component) *model.Pipeline {
- return &model.Pipeline{Spec:model.Spec{
-  Driver:Driver,
-  Sources:[]model.Component{source},
-  Processors:[]model.Component{transform},
-  Sinks:[]model.Component{sink},
- }}
+	return &model.Pipeline{Spec: model.Spec{
+		Driver:     Driver,
+		Sources:    []model.Component{source},
+		Processors: []model.Component{transform},
+		Sinks:      []model.Component{sink},
+	}}
 }
 
 func TestStagesRejectUnsupportedLayouts(t *testing.T) {
- good:=pipeline(model.Component{ID:"source",Command:[]string{"cat"}},
- model.Component{ID:"filter",Command:[]string{"cat"}},
- model.Component{ID:"sink",Command:[]string{"cat"}})
- if _,err:=Stages(good);err!=nil{t.Fatalf("valid pipeline: %v",err)}
- cases:=[]struct{name string; change func(*model.Pipeline)}{
-  {"no source",func(p *model.Pipeline){p.Spec.Sources=nil}},
-  {"two sinks",func(p *model.Pipeline){p.Spec.Sinks=append(p.Spec.Sinks,p.Spec.Sinks[0])}},
-  {"missing command",func(p *model.Pipeline){p.Spec.Processors[0].Command=nil}},
-  {"image",func(p *model.Pipeline){p.Spec.Processors[0].Image="image:latest"}},
-  {"duplicate id",func(p *model.Pipeline){p.Spec.Processors[0].ID="source"}},
-  {"nested pipeline",func(p *model.Pipeline){p.Spec.Pipelines=[]model.Component{{ID:"nested"}}}},
-  {"DAG",func(p *model.Pipeline){p.Spec.Processors[0].DependsOn=[]string{"source"}}},
- }
- for _,tc:=range cases{
-  t.Run(tc.name,func(t *testing.T){
-   p:=pipeline(good.Spec.Sources[0],good.Spec.Processors[0],good.Spec.Sinks[0])
-   tc.change(p)
-   if _,err:=Stages(p);err==nil{t.Fatal("expected validation error")}
-  })
- }
+	good := pipeline(
+		model.Component{ID: "source", Command: []string{"cat"}},
+		model.Component{ID: "filter", Command: []string{"cat"}},
+		model.Component{ID: "sink", Command: []string{"cat"}},
+	)
+	if _, err := Stages(good); err != nil {
+		t.Fatalf("valid pipeline: %v", err)
+	}
+	cases := []struct {
+		name   string
+		change func(*model.Pipeline)
+	}{
+		{"no source", func(p *model.Pipeline) { p.Spec.Sources = nil }},
+		{"two sinks", func(p *model.Pipeline) { p.Spec.Sinks = append(p.Spec.Sinks, p.Spec.Sinks[0]) }},
+		{"missing command", func(p *model.Pipeline) { p.Spec.Processors[0].Command = nil }},
+		{"image", func(p *model.Pipeline) { p.Spec.Processors[0].Image = "image:latest" }},
+		{"duplicate id", func(p *model.Pipeline) { p.Spec.Processors[0].ID = "source" }},
+		{"nested pipeline", func(p *model.Pipeline) {
+			p.Spec.Pipelines = []model.Component{{ID: "nested"}}
+		}},
+		{"DAG", func(p *model.Pipeline) { p.Spec.Processors[0].DependsOn = []string{"source"} }},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			p := pipeline(good.Spec.Sources[0], good.Spec.Processors[0], good.Spec.Sinks[0])
+			tc.change(p)
+			if _, err := Stages(p); err == nil {
+				t.Fatal("expected validation error")
+			}
+		})
+	}
 }
 
 func TestRunPipeAndFilter(t *testing.T) {
- dir:=t.TempDir()
- input:=filepath.Join(dir,"in.ndjson")
- output:=filepath.Join(dir,"out.ndjson")
- original:="{\"_schema\":\"example.v1\",\"asset\":\"USDC\"}\n{\"_schema\":\"example.v1\",\"asset\":\"XLM\"}\n"
- if err:=os.WriteFile(input,[]byte(original),0600);err!=nil{t.Fatal(err)}
- // Test uses only portable, universally available POSIX commands.
- p:=pipeline(
-  model.Component{ID:"source",Command:[]string{"cat",input}},
-  model.Component{ID:"transform",Command:[]string{"cat"}},
-  model.Component{ID:"sink",Command:[]string{"tee",output}},
- )
- if err:=Run(context.Background(),p);err!=nil{t.Fatalf("run failed: %v",err)}
- b,err:=os.ReadFile(output)
- if err!=nil{t.Fatal(err)}
- if string(b)!=original{t.Fatalf("output mismatch: %q",b)}
+	dir := t.TempDir()
+	input := filepath.Join(dir, "in.ndjson")
+	output := filepath.Join(dir, "out.ndjson")
+	original := "{\"_schema\":\"example.v1\",\"asset\":\"USDC\"}\n{\"_schema\":\"example.v1\",\"asset\":\"XLM\"}\n"
+	if err := os.WriteFile(input, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := pipeline(
+		model.Component{ID: "source", Command: []string{"cat", input}},
+		model.Component{ID: "transform", Command: []string{"cat"}},
+		model.Component{ID: "sink", Command: []string{"tee", output}},
+	)
+	if err := Run(context.Background(), p); err != nil {
+		t.Fatalf("run failed: %v", err)
+	}
+	b, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != original {
+		t.Fatalf("output mismatch: %q", b)
+	}
 }
 
-func TestRunFailsOnComponentError(t *testing.T){
- p:=pipeline(
-  model.Component{ID:"source",Command:[]string{"true"}},
-  model.Component{ID:"transform",Command:[]string{"false"}},
-  model.Component{ID:"sink",Command:[]string{"cat"}},
- )
- err:=Run(context.Background(),p)
- if err==nil || !strings.Contains(err.Error(),"transform"){t.Fatalf("expected component failure, got %v",err)}
+func TestRunFailsOnComponentError(t *testing.T) {
+	p := pipeline(
+		model.Component{ID: "source", Command: []string{"true"}},
+		model.Component{ID: "transform", Command: []string{"false"}},
+		model.Component{ID: "sink", Command: []string{"cat"}},
+	)
+	err := Run(context.Background(), p)
+	if err == nil || !strings.Contains(err.Error(), "transform") {
+		t.Fatalf("expected component failure, got %v", err)
+	}
 }
