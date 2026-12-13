@@ -1,0 +1,212 @@
+// Package portable provides an opt-in, process-only NDJSON execution driver.
+// It does not replace flowctl's existing gRPC process and container runtimes.
+package portable
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/withobsrvr/flowctl/internal/model"
+)
+
+// Driver identifies the lightweight, linear stdin/stdout execution mode.
+const Driver = "stdio"
+
+// Stage is a standalone executable participating in a pipeline.
+type Stage struct {
+	ID      string
+	Command []string
+	Args    []string
+	Env     map[string]string
+}
+
+// Stages validates an intentionally limited pipeline topology without invoking
+// any executables or network services.
+func Stages(p *model.Pipeline) ([]Stage, error) {
+	if p == nil {
+		return nil, errors.New("nil pipeline")
+	}
+	if p.Spec.Driver != Driver {
+		return nil, fmt.Errorf("unsupported portable driver %q", p.Spec.Driver)
+	}
+	if len(p.Spec.Sources) != 1 {
+		return nil, fmt.Errorf("stdio driver requires exactly one source; got %d", len(p.Spec.Sources))
+	}
+	if len(p.Spec.Sinks) != 1 {
+		return nil, fmt.Errorf("stdio driver requires exactly one sink; got %d", len(p.Spec.Sinks))
+	}
+	if len(p.Spec.Pipelines) != 0 {
+		return nil, errors.New("stdio driver does not support nested pipelines")
+	}
+	if p.Spec.RegistrationOnly {
+		return nil, errors.New("stdio driver does not support registrationOnly")
+	}
+
+	all := make([]model.Component, 0, 2+len(p.Spec.Processors))
+	all = append(all, p.Spec.Sources...)
+	all = append(all, p.Spec.Processors...)
+	all = append(all, p.Spec.Sinks...)
+	seen := make(map[string]bool, len(all))
+	stages := make([]Stage, 0, len(all))
+	for _, c := range all {
+		if c.ID == "" || seen[c.ID] {
+			return nil, fmt.Errorf("component IDs must be nonempty and unique: %q", c.ID)
+		}
+		seen[c.ID] = true
+		if len(c.Command) == 0 || strings.TrimSpace(c.Command[0]) == "" {
+			return nil, fmt.Errorf("component %s requires command (OCI images are not supported by stdio)", c.ID)
+		}
+		if c.Image != "" {
+			return nil, fmt.Errorf("component %s cannot set image with stdio driver", c.ID)
+		}
+		if c.Replicas > 1 {
+			return nil, fmt.Errorf("component %s cannot use replicas with stdio driver", c.ID)
+		}
+		if len(c.Inputs) > 1 || len(c.DependsOn) > 0 {
+			return nil, fmt.Errorf("component %s: stdio supports only a linear chain; no explicit DAG edges", c.ID)
+		}
+		stages = append(stages, Stage{
+			ID: c.ID, Command: c.Command, Args: c.Args, Env: c.Env,
+		})
+	}
+	return stages, nil
+}
+
+// Run executes one source -> zero or more transforms -> one sink.
+// All stages are concurrent; bounded OS pipes provide backpressure.
+// Success means every child exited zero, NOT a durable sink acknowledgment.
+func Run(ctx context.Context, p *model.Pipeline) error {
+	return RunWithIdentity(ctx, p, "")
+}
+
+// RunWithIdentity uses the control plane's run ID when one is provided.
+// Standalone execution generates its own run identity.
+func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error {
+	stages, err := Stages(p)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+
+	if runID == "" {
+		runID = uuid.NewString()
+	}
+	cmds := make([]*exec.Cmd, len(stages))
+	readers := make([]*os.File, 0, len(stages)-1)
+	writers := make([]*os.File, 0, len(stages)-1)
+	closePipes := func() {
+		for _, f := range readers {
+			_ = f.Close()
+		}
+		for _, f := range writers {
+			_ = f.Close()
+		}
+	}
+	defer closePipes()
+
+	for i, s := range stages {
+		args := append(append([]string{}, s.Command[1:]...), s.Args...)
+		cmd := exec.CommandContext(ctx, s.Command[0], args...)
+		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+		cmd.WaitDelay = 3 * time.Second
+		cmd.Stderr = os.Stderr
+		cmd.Env = os.Environ()
+		for k, v := range s.Env {
+			if !validEnvName(k) {
+				return fmt.Errorf("invalid environment key for %s: %q", s.ID, k)
+			}
+			cmd.Env = append(cmd.Env, k+"="+v)
+		}
+		// Runtime-managed identity must take precedence over user configuration.
+		cmd.Env = append(cmd.Env,
+			"FLOWCTL_RUN_ID="+runID,
+			"NEBU_RUN_ID="+runID,
+			"FLOWCTL_COMPONENT_ID="+s.ID,
+			"NEBU_COMPONENT_ID="+s.ID,
+		)
+		cmds[i] = cmd
+	}
+
+	for i := 0; i < len(stages)-1; i++ {
+		r, w, err := os.Pipe()
+		if err != nil {
+			return fmt.Errorf("create pipe %d: %w", i, err)
+		}
+		readers = append(readers, r)
+		writers = append(writers, w)
+		cmds[i].Stdout = w
+		cmds[i+1].Stdin = r
+	}
+	// The sink's output is not part of the flowctl CLI's output protocol.
+	cmds[len(cmds)-1].Stdout = io.Discard
+
+	// Start consumers first so their inputs are ready when upstream starts.
+	started := make([]bool, len(cmds))
+	for i := len(cmds) - 1; i >= 0; i-- {
+		if err := cmds[i].Start(); err != nil {
+			cancel()
+			for j, yes := range started {
+				if yes {
+					_ = cmds[j].Wait()
+				}
+			}
+			return fmt.Errorf("start component %s: %w", stages[i].ID, err)
+		}
+		started[i] = true
+		fmt.Fprintf(os.Stderr, "stdio: started %s (pid %d)\n", stages[i].ID, cmds[i].Process.Pid)
+	}
+
+	// The parent must not keep pipe handles open: otherwise EOF never arrives.
+	closePipes()
+
+	type result struct {
+		id  string
+		err error
+	}
+	results := make(chan result, len(cmds))
+	for i, c := range cmds {
+		go func(id string, cmd *exec.Cmd) {
+			results <- result{id, cmd.Wait()}
+		}(stages[i].ID, c)
+	}
+	var first error
+	for range cmds {
+		res := <-results
+		if res.err != nil && first == nil {
+			if ctx.Err() != nil {
+				first = fmt.Errorf("component %s interrupted: %w", res.id, ctx.Err())
+			} else {
+				first = fmt.Errorf("component %s failed: %w", res.id, res.err)
+			}
+			cancel()
+		}
+	}
+	if first != nil {
+		return first
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	return nil
+}
+
+func validEnvName(s string) bool {
+	if s == "" {
+		return false
+	}
+	for i, c := range s {
+		if !((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+			c == '_' || (i > 0 && c >= '0' && c <= '9')) {
+			return false
+		}
+	}
+	return true
+}

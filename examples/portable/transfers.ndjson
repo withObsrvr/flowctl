@@ -1,0 +1,3 @@
+{"_schema":"example.transfer.v1","ledger":60200001,"asset":"USDC","amount":"12500000000000000001"}
+{"_schema":"example.transfer.v1","ledger":60200002,"asset":"XLM","amount":"10000000"}
+{"_schema":"example.transfer.v1","ledger":60200003,"asset":"USDC","amount":"250000000"}

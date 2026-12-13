@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
+	"github.com/withobsrvr/flowctl/internal/portable"
 	"github.com/withobsrvr/flowctl/internal/runner"
 	"github.com/withobsrvr/flowctl/internal/utils/logger"
 	"go.uber.org/zap"
@@ -67,6 +68,27 @@ func runV1Pipeline(cmd *cobra.Command, pipelineFile string) error {
 	pipeline, err := runner.LoadPipelineFromFile(pipelineFile)
 	if err != nil {
 		return fmt.Errorf("failed to load pipeline: %w", err)
+	}
+
+	// Opt-in process-only pipeline: no sidecar gRPC services required.
+	if pipeline.Spec.Driver == portable.Driver {
+		if orchestratorType != "process" {
+			return fmt.Errorf("stdio driver requires --orchestrator process")
+		}
+		if useExternalCP {
+			return fmt.Errorf("stdio driver does not yet support an external control plane")
+		}
+		managed, err := runner.NewPipelineRunner(pipeline, runner.Config{
+			OrchestratorType:    "process",
+			ControlPlaneAddress: controlPlaneAddress,
+			ControlPlanePort:    controlPlanePort,
+			DBPath:              runDBPath,
+			NoPersistence:       runNoPersistence,
+		})
+		if err != nil {
+			return fmt.Errorf("initialize portable pipeline: %w", err)
+		}
+		return managed.RunPortable()
 	}
 
 	printRunPreflight(pipelineFile, pipeline.Metadata.Name)
