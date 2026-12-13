@@ -53,7 +53,7 @@ func TestRunPortableRecordsManagedRun(t *testing.T) {
 	if run.Run.GetStatus() != flowctlpb.RunStatus_RUN_STATUS_COMPLETED {
 		t.Fatalf("expected persisted completed run, got %v", run.Run.GetStatus())
 	}
-	if len(run.Run.GetMetrics().GetComponentMetrics()) != 2 {
-		t.Fatalf("missing stage metrics: %#v", run.Run.GetMetrics().GetComponentMetrics())
+	if len(run.Run.GetMetrics().GetComponentMetrics()) != 0 {
+		t.Fatalf("unreported stage counts must remain absent: %#v", run.Run.GetMetrics().GetComponentMetrics())
 	}
 }
