@@ -56,10 +56,10 @@ func runRow(run *flowctlpb.PipelineRun) cliout.Row {
 			for id, stats := range m.GetComponentMetrics() {
 				ids = append(ids, id)
 				stages[id] = map[string]any{
-					"events_in": stats.GetEventsIn(),
+					"events_in":  stats.GetEventsIn(),
 					"events_out": stats.GetEventsOut(),
-					"bytes_in": stats.GetBytesIn(),
-					"bytes_out": stats.GetBytesOut(),
+					"bytes_in":   stats.GetBytesIn(),
+					"bytes_out":  stats.GetBytesOut(),
 				}
 			}
 			sort.Strings(ids)
