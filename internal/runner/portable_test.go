@@ -30,7 +30,7 @@ func TestRunPortableRecordsManagedRun(t *testing.T) {
 	r, err := NewPipelineRunner(p, Config{
 		OrchestratorType: "process",
 		ControlPlanePort: 0,
-		DBPath:          dbPath,
+		DBPath:           dbPath,
 	})
 	if err != nil {
 		t.Fatalf("create runner: %v", err)
