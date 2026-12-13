@@ -83,7 +83,7 @@ func runV1Pipeline(cmd *cobra.Command, pipelineFile string) error {
 			ControlPlaneAddress: controlPlaneAddress,
 			ControlPlanePort:    controlPlanePort,
 			DBPath:              runDBPath,
-			NoPersistence:      runNoPersistence,
+			NoPersistence:       runNoPersistence,
 		})
 		if err != nil {
 			return fmt.Errorf("initialize portable pipeline: %w", err)
