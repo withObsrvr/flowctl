@@ -78,7 +78,7 @@ func TestRunPortablePersistsNebuStageProgress(t *testing.T) {
 	r, err := NewPipelineRunner(p, Config{
 		OrchestratorType: "process",
 		ControlPlanePort: 0,
-		DBPath: dbPath,
+		DBPath:           dbPath,
 	})
 	if err != nil {
 		t.Fatal(err)
