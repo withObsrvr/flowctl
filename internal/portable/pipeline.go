@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"path/filepath"
 	"os"
 	"os/exec"
 	"strings"
@@ -89,6 +90,12 @@ func Run(ctx context.Context, p *model.Pipeline) error {
 // RunWithIdentity uses the control plane's run ID when one is provided.
 // Standalone execution generates its own run identity.
 func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error {
+	return RunObserved(ctx, p, runID, nil)
+}
+
+// RunObserved executes the portable pipeline and emits stage lifecycle plus
+// validated nebu.status.v1 observations. It never touches stdout.
+func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe Observer) error {
 	stages, err := Stages(p)
 	if err != nil {
 		return err
@@ -98,6 +105,21 @@ func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error
 
 	if runID == "" {
 		runID = uuid.NewString()
+	}
+	var statusFiles []statusFile
+	if observe != nil {
+		statusDir, err := os.MkdirTemp("", "flowctl-status-")
+		if err != nil {
+			return fmt.Errorf("create processor status directory: %w", err)
+		}
+		defer os.RemoveAll(statusDir)
+		statusFiles = make([]statusFile, len(stages))
+		for i, stage := range stages {
+			statusFiles[i] = statusFile{
+				componentID: stage.ID,
+				path: filepath.Join(statusDir, fmt.Sprintf("stage-%d.ndjson", i)),
+			}
+		}
 	}
 	cmds := make([]*exec.Cmd, len(stages))
 	readers := make([]*os.File, 0, len(stages)-1)
@@ -132,6 +154,11 @@ func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error
 			"FLOWCTL_COMPONENT_ID="+s.ID,
 			"NEBU_COMPONENT_ID="+s.ID,
 		)
+		if observe != nil {
+			// This opt-in nebu environment convention is ignored by ordinary
+			// Unix tools. Status is separate from the data stream.
+			cmd.Env = append(cmd.Env, "NEBU_STATUS_FILE="+statusFiles[i].path)
+		}
 		cmds[i] = cmd
 	}
 
@@ -161,12 +188,39 @@ func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error
 			return fmt.Errorf("start component %s: %w", stages[i].ID, err)
 		}
 		started[i] = true
+		if observe != nil {
+			observe(Observation{ComponentID: stages[i].ID, Kind: "started", PID: cmds[i].Process.Pid})
+		}
 		fmt.Fprintf(os.Stderr, "stdio: started %s (pid %d)\n", stages[i].ID, cmds[i].Process.Pid)
 	}
 
 	// The parent must not keep pipe handles open: otherwise EOF never arrives.
 	closePipes()
 
+	var stopPolling chan struct{}
+	var pollingDone chan struct{}
+	if observe != nil {
+		stopPolling = make(chan struct{})
+		pollingDone = make(chan struct{})
+		go func() {
+			defer close(pollingDone)
+			ticker := time.NewTicker(300 * time.Millisecond)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-stopPolling:
+					for i := range statusFiles {
+						_ = statusFiles[i].pollStatus(runID, observe)
+					}
+					return
+				case <-ticker.C:
+					for i := range statusFiles {
+						_ = statusFiles[i].pollStatus(runID, observe)
+					}
+				}
+			}
+		}()
+	}
 	type result struct {
 		id  string
 		err error
@@ -178,8 +232,10 @@ func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error
 		}(stages[i].ID, c)
 	}
 	var first error
+	exits := make([]result, 0, len(cmds))
 	for range cmds {
 		res := <-results
+		exits = append(exits, res)
 		if res.err != nil && first == nil {
 			if ctx.Err() != nil {
 				first = fmt.Errorf("component %s interrupted: %w", res.id, ctx.Err())
@@ -187,6 +243,13 @@ func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error
 				first = fmt.Errorf("component %s failed: %w", res.id, res.err)
 			}
 			cancel()
+		}
+	}
+	if observe != nil {
+		close(stopPolling)
+		<-pollingDone
+		for _, res := range exits {
+			observe(Observation{ComponentID: res.id, Kind: "exited", Err: res.err})
 		}
 	}
 	if first != nil {
