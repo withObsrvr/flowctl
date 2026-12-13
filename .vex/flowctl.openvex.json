@@ -3,8 +3,8 @@
   "@id": "https://github.com/withObsrvr/flowctl/.vex/flowctl.openvex.json",
   "author": "Tillman Mosley III <tillman@withobsrvr.com>",
   "role": "Maintainer",
-  "timestamp": "2026-10-20T00:00:00Z",
-  "version": 1,
+  "timestamp": "2026-12-13T00:00:00Z",
+  "version": 2,
   "tooling": "hand-authored; see scripts/govulncheck.sh",
   "statements": [
     {
@@ -13,7 +13,9 @@
         "description": "Moby has AuthZ plugin bypass when provided oversized request bodies"
       },
       "products": [
-        { "@id": "pkg:golang/github.com/withObsrvr/flowctl" }
+        {
+          "@id": "pkg:golang/github.com/withObsrvr/flowctl"
+        }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
@@ -27,13 +29,31 @@
         "description": "Moby has an off-by-one error in its plugin privilege validation"
       },
       "products": [
-        { "@id": "pkg:golang/github.com/withObsrvr/flowctl" }
+        {
+          "@id": "pkg:golang/github.com/withObsrvr/flowctl"
+        }
       ],
       "status": "not_affected",
       "justification": "vulnerable_code_not_in_execute_path",
       "impact_statement": "The vulnerability is in the Moby daemon's plugin privilege validation. flowctl neither installs nor validates Docker plugins; it starts and stops containers through the client API. As above, govulncheck reaches the module only through package init. Upstream reports no fixed version.",
       "action_statement": "Re-evaluate when docker/docker publishes a fixed release, or if flowctl ever manages Docker plugins.",
       "action_statement_timestamp": "2026-10-20T00:00:00Z"
+    },
+    {
+      "vulnerability": {
+        "name": "GO-2026-7067",
+        "description": "Moby Swarm overlay network VXLAN frame injection (CVE-2026-92542)"
+      },
+      "products": [
+        {
+          "@id": "pkg:golang/github.com/withObsrvr/flowctl"
+        }
+      ],
+      "status": "not_affected",
+      "justification": "vulnerable_code_not_in_execute_path",
+      "impact_statement": "The patched vulnerability is in the Docker Engine libnetwork/drivers/overlay implementation of encrypted Swarm VXLAN networking, not in Docker's remote client. flowctl imports github.com/docker/docker for API types and the Docker CLI client (pkg/runner/docker_cli_client.go), and does not run a Docker daemon or implement Swarm overlay networking. The govulncheck finding traverses generic Docker client package initialization and helpers; those paths do not exercise daemon overlay frame construction. A vulnerable Docker Engine running outside flowctl must be patched separately.",
+      "action_statement": "Reassess if flowctl begins packaging Docker Engine/libnetwork, or upgrades the Docker client to a patched release compatible with its current API. Operators running Swarm should independently upgrade Docker Engine to >=29.8.2 per upstream advisory.",
+      "action_statement_timestamp": "2026-12-13T00:00:00Z"
     }
   ]
 }
