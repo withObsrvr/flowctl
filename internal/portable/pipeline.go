@@ -180,9 +180,15 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 	for i := len(cmds) - 1; i >= 0; i-- {
 		if err := cmds[i].Start(); err != nil {
 			cancel()
+			if observe != nil {
+				observe(Observation{ComponentID: stages[i].ID, Kind: "exited", Err: err})
+			}
 			for j, yes := range started {
 				if yes {
-					_ = cmds[j].Wait()
+					waitErr := cmds[j].Wait()
+					if observe != nil {
+						observe(Observation{ComponentID: stages[j].ID, Kind: "cancelled", Err: waitErr})
+					}
 				}
 			}
 			return fmt.Errorf("start component %s: %w", stages[i].ID, err)
@@ -210,12 +216,16 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 				select {
 				case <-stopPolling:
 					for i := range statusFiles {
-						_ = statusFiles[i].pollStatus(runID, observe)
+						if err := statusFiles[i].pollStatus(runID, observe); err != nil {
+							observe(Observation{ComponentID: statusFiles[i].componentID, Kind: "status_error", Err: err})
+						}
 					}
 					return
 				case <-ticker.C:
 					for i := range statusFiles {
-						_ = statusFiles[i].pollStatus(runID, observe)
+						if err := statusFiles[i].pollStatus(runID, observe); err != nil {
+							observe(Observation{ComponentID: statusFiles[i].componentID, Kind: "status_error", Err: err})
+						}
 					}
 				}
 			}
@@ -249,7 +259,11 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 		close(stopPolling)
 		<-pollingDone
 		for _, res := range exits {
-			observe(Observation{ComponentID: res.id, Kind: "exited", Err: res.err})
+			kind := "exited"
+			if ctx.Err() != nil {
+				kind = "cancelled"
+			}
+			observe(Observation{ComponentID: res.id, Kind: kind, Err: res.err})
 		}
 	}
 	if first != nil {
