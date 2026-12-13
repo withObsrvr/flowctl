@@ -69,7 +69,7 @@ Examples:
 			_, err := portable.Stages(pipeline)
 			if err != nil {
 				rec := validationRecord{
-					Valid: false,
+					Valid:  false,
 					Errors: []map[string]any{{"field": "spec", "message": err.Error()}},
 				}
 				if emitErr := emitResult(p, pipelineFile, rec, err.Error()); emitErr != nil {
