@@ -29,7 +29,9 @@ func (r *PipelineRunner) RunPortable() error {
 	if r.controlPlane == nil {
 		return errors.New("stdio driver requires the embedded control plane")
 	}
-	if err := r.controlPlane.Start(r.ctx); err != nil {
+	// Keep the control plane alive long enough to record a remote stop after
+	// the pipeline execution context has been cancelled.
+	if err := r.controlPlane.Start(context.Background()); err != nil {
 		return fmt.Errorf("start portable control plane: %w", err)
 	}
 	defer r.controlPlane.Stop()
