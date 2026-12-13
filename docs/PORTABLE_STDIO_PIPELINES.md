@@ -62,3 +62,29 @@ The source and transforms write records on stdout; the sink consumes stdin. In t
 5. Add durability as a separate C3 protocol, requiring sink acknowledgments and explicit source checkpoint commits.
 
 **Design choice:** portable processes are the default low-friction substrate; a gRPC adapter is for interoperability with existing gRPC pipelines, not a requirement imposed on jq or Python programs.
+
+## Discover and check processor contracts
+
+For adjacent stdio stages, use `output_event_types` and `input_event_types` to
+declare versioned schema IDs. When both sides declare types, every upstream
+output type must be explicitly accepted downstream. A missing declaration
+means compatibility is unknown, not confirmed. Static checks do not execute
+commands and apply to both validation and execution.
+
+To inspect a **trusted** Nebu-compatible executable and check its reported
+output schema before starting a run:
+
+```sh
+flowctl validate pipeline.yaml --discover source,transform --output json
+```
+
+Supply stage IDs from the pipeline. Flowctl runs only those stage executables
+with `--describe-json`, without pipeline arguments or environment overrides
+and with no inherited environment. This is not a sandbox: only opt in for
+executables you trust. Specify the executable directly as the only
+`command` element (put normal flags in `args`). Leave generic tools like
+jq unselected. Each successful probe contributes its name, version,
+role and reported output schema to `data.stages` in JSON mode.
+The check uses exact declared IDs, not JSON Schema subsumption or
+inspection of runtime records. Existing pipelines without declared types
+or explicit discovery are unchanged.

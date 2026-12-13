@@ -22,10 +22,12 @@ const Driver = "stdio"
 
 // Stage is a standalone executable participating in a pipeline.
 type Stage struct {
-	ID      string
-	Command []string
-	Args    []string
-	Env     map[string]string
+	ID          string
+	Command     []string
+	Args        []string
+	Env         map[string]string
+	InputTypes  []string
+	OutputTypes []string
 }
 
 // Stages validates an intentionally limited pipeline topology without invoking
@@ -75,7 +77,13 @@ func Stages(p *model.Pipeline) ([]Stage, error) {
 		}
 		stages = append(stages, Stage{
 			ID: c.ID, Command: c.Command, Args: c.Args, Env: c.Env,
+			InputTypes: c.InputEventTypes, OutputTypes: c.OutputEventTypes,
 		})
+	}
+	for i := 1; i < len(stages); i++ {
+		if err := checkEdge(stages[i-1].ID, stages[i-1].OutputTypes, stages[i].ID, stages[i].InputTypes); err != nil {
+			return nil, err
+		}
 	}
 	return stages, nil
 }
