@@ -18,6 +18,7 @@ type portableComponent struct {
 	role          flowctlv1.ComponentType
 	processState  string
 	reportedState string
+	statusFault   bool
 	pid           int
 	currentLedger *uint64
 	targetLedger  *uint64
@@ -131,6 +132,10 @@ func (p *portableReporter) Observe(ev portable.Observation) {
 		} else {
 			c.processState = "succeeded"
 		}
+	case "cancelled":
+		c.processState = "cancelled"
+	case "status_error":
+		c.statusFault = true
 	}
 }
 
@@ -148,6 +153,9 @@ func (p *portableReporter) snapshot() (map[string]map[string]string, map[string]
 		}
 		if c.reportedState != "" {
 			fields["reported_state"] = c.reportedState
+		}
+		if c.statusFault {
+			fields["status_error"] = "invalid_status_stream"
 		}
 		if c.currentLedger != nil {
 			fields["current_ledger"] = strconv.FormatUint(*c.currentLedger, 10)
@@ -176,7 +184,7 @@ func (p *portableReporter) snapshot() (map[string]map[string]string, map[string]
 		switch {
 		case c.processState == "failed" || c.reportedState == "error":
 			health[id] = flowctlv1.HealthStatus_HEALTH_STATUS_UNHEALTHY
-		case c.reportedState == "blocked":
+		case c.reportedState == "blocked" || c.processState == "cancelled" || c.statusFault:
 			health[id] = flowctlv1.HealthStatus_HEALTH_STATUS_DEGRADED
 		case c.processState == "starting":
 			health[id] = flowctlv1.HealthStatus_HEALTH_STATUS_STARTING
