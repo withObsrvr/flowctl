@@ -1,0 +1,15 @@
+apiVersion: flowctl/v1
+kind: Pipeline
+metadata:
+  name: portable-transfer-demo
+spec:
+  driver: stdio
+  sources:
+    - id: fixture
+      command: ["cat", "examples/portable/transfers.ndjson"]
+  processors:
+    - id: usdc
+      command: ["jq", "-c", "select(.asset == \"USDC\")"]
+  sinks:
+    - id: save
+      command: ["tee", "portable-output.ndjson"]
