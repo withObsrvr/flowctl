@@ -40,11 +40,12 @@ The source and transforms write records on stdout; the sink consumes stdin. In t
 - Stage processes run concurrently and use kernel pipes for bounded backpressure. Sink stages launch before upstream sources.
 - A shared run identifier is provided through `FLOWCTL_RUN_ID`/`NEBU_RUN_ID`; component IDs through `FLOWCTL_COMPONENT_ID`/`NEBU_COMPONENT_ID`.
 - All components must exit zero for the pipeline to succeed. Any nonzero exit cancels the other stages.
-- SIGINT cancellation is propagated to subprocesses, with forced termination after a short grace period.
+- SIGINT/SIGTERM cancellation is propagated to subprocesses, with forced termination after a short grace period.
+- The embedded flowctl control plane records a persistent **pipeline-level** run ID and running/completed/failed/stopped state, using BoltDB unless `--no-persistence` is selected. `flowctl pipelines` can inspect the run while the control plane is available and persisted run history across subsequent invocations.
 
 ## Limitations (not a full C2 implementation)
 
-- No gRPC control-plane registration, health endpoint, or `flowctl status` run history for stdio stages yet.
+- The embedded control plane tracks the **overall pipeline run**, but individual stdio child processes do not yet register gRPC component health, send heartbeat metrics, or publish stage-level persistent status. The control plane is gRPC; **data processors themselves are not**.
 - No automatic restart or source checkpoint ownership; a successful process exit is **not** a durable sink acknowledgment.
 - OCI image-based execution and distributed placement are not supported in this mode.
 - No fan-out/fan-in or arbitrary DAG, no multiple sources or sinks.
@@ -55,8 +56,8 @@ The source and transforms write records on stdout; the sink consumes stdin. In t
 ## Implementation roadmap to full C2
 
 1. Add a no-side-effect `--describe-json` preflight and schema/transport negotiation.
-2. Persist run and per-stage status and ingest each stage's `nebu.status.v1` status stream.
-3. Hook start/stop/inspect into flowctl's control-plane lifecycle.
+2. Ingest each stage's `nebu.status.v1` status stream and publish per-stage status and throughput in the already-persisted pipeline run.
+3. Extend flowctl's control-plane inspect/stop behavior with per-stage process details and verify cross-process cancellation.
 4. Implement a gRPC bridge as an **optional adapter**, preserving provenance and many-to-one/one-to-many cardinality.
 5. Add durability as a separate C3 protocol, requiring sink acknowledgments and explicit source checkpoint commits.
 
