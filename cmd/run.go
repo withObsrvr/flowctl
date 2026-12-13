@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/signal"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -79,9 +78,17 @@ func runV1Pipeline(cmd *cobra.Command, pipelineFile string) error {
 		if useExternalCP {
 			return fmt.Errorf("stdio driver does not yet support an external control plane")
 		}
-		ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
-		defer stop()
-		return portable.Run(ctx, pipeline)
+		managed, err := runner.NewPipelineRunner(pipeline, runner.Config{
+			OrchestratorType:    "process",
+			ControlPlaneAddress: controlPlaneAddress,
+			ControlPlanePort:    controlPlanePort,
+			DBPath:              runDBPath,
+			NoPersistence:      runNoPersistence,
+		})
+		if err != nil {
+			return fmt.Errorf("initialize portable pipeline: %w", err)
+		}
+		return managed.RunPortable()
 	}
 
 	printRunPreflight(pipelineFile, pipeline.Metadata.Name)
