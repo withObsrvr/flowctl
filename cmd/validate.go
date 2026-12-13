@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"fmt"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -10,6 +11,8 @@ import (
 	"github.com/withobsrvr/flowctl/internal/runner"
 	"github.com/withobsrvr/flowctl/internal/validator"
 )
+
+var discoverStages []string
 
 var validateCmd = &cobra.Command{
 	Use:   "validate [pipeline-file]",
@@ -66,7 +69,11 @@ Examples:
 
 		// The stdio driver has a different, intentionally narrower topology.
 		if pipeline.Spec.Driver == portable.Driver {
-			_, err := portable.Stages(pipeline)
+			stages, err := portable.Stages(pipeline)
+			var descriptions []portable.Description
+			if err == nil && len(discoverStages) > 0 {
+				descriptions, err = portable.Discover(cmd.Context(), stages, discoverStages)
+			}
 			if err != nil {
 				rec := validationRecord{
 					Valid:  false,
@@ -77,9 +84,20 @@ Examples:
 				}
 				return exitcode.Errorf(exitcode.DataInvalid, "stdio pipeline invalid: %v", err)
 			}
-			return emitResult(p, pipelineFile, validationRecord{Valid: true}, "Valid stdio pipeline (process-only; no gRPC control plane)")
+			message := "Valid stdio pipeline configuration"
+			for _, d := range descriptions {
+				message += fmt.Sprintf("\n  %q: %q %q (%q)", d.ID, d.Name, d.Version, d.OutputSchema)
+			}
+			return emitResult(p, pipelineFile, validationRecord{Valid: true, Stages: descriptions}, message)
 		}
 
+		if len(discoverStages) > 0 {
+			msg := "--discover requires a stdio pipeline"
+			if err := emitResult(p, pipelineFile, validationRecord{Errors: []map[string]any{{"field": "spec.driver", "message": msg}}}, msg); err != nil {
+				return err
+			}
+			return exitcode.Errorf(exitcode.DataInvalid, "%s", msg)
+		}
 		result := validator.NewValidator(pipeline).Validate()
 
 		rec := validationRecord{Valid: result.Valid, Hints: result.Hints}
@@ -117,6 +135,7 @@ Examples:
 }
 
 func init() {
+	validateCmd.Flags().StringSliceVar(&discoverStages, "discover", nil, "Run --describe-json on explicitly named, trusted stdio stages")
 	rootCmd.AddCommand(validateCmd)
 }
 
@@ -126,6 +145,7 @@ type validationRecord struct {
 	Errors   []map[string]any
 	Warnings []map[string]any
 	Hints    []string
+	Stages   []portable.Description
 }
 
 // emitResult writes a validation outcome in whichever format was asked for.
@@ -144,14 +164,12 @@ func emitResult(p *cliout.Printer, file string, rec validationRecord, humanText 
 	if rec.Hints == nil {
 		rec.Hints = []string{}
 	}
+	data := cliout.Row{"file": file, "valid": rec.Valid, "errors": rec.Errors, "warnings": rec.Warnings, "hints": rec.Hints}
+	if len(rec.Stages) > 0 {
+		data["stages"] = rec.Stages
+	}
 	return p.Object(cliout.Object{
 		Schema: "flowctl.validation_result.v1",
-		Data: cliout.Row{
-			"file":     file,
-			"valid":    rec.Valid,
-			"errors":   rec.Errors,
-			"warnings": rec.Warnings,
-			"hints":    rec.Hints,
-		},
+		Data:   data,
 	})
 }

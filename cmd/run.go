@@ -78,6 +78,9 @@ func runV1Pipeline(cmd *cobra.Command, pipelineFile string) error {
 		if useExternalCP {
 			return fmt.Errorf("stdio driver does not yet support an external control plane")
 		}
+		if _, err := portable.Stages(pipeline); err != nil {
+			return fmt.Errorf("invalid stdio pipeline: %w", err)
+		}
 		managed, err := runner.NewPipelineRunner(pipeline, runner.Config{
 			OrchestratorType:    "process",
 			ControlPlaneAddress: controlPlaneAddress,
