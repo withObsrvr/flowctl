@@ -129,7 +129,7 @@ func TestRunObservedCapturesStatusWithoutChangingDataPipe(t *testing.T) {
 	p := &model.Pipeline{Spec: model.Spec{
 		Driver: Driver,
 		Sources: []model.Component{{ID: "source", Command: []string{"sh", "-c", sourceScript}}},
-		Sinks: []model.Component{{ID: "sink", Command: []string{"tee", output}}},
+		Sinks:   []model.Component{{ID: "sink", Command: []string{"tee", output}}},
 	}}
 	var mu sync.Mutex
 	var observations []Observation
