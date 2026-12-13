@@ -103,7 +103,7 @@ func TestRunPortablePersistsNebuStageProgress(t *testing.T) {
 	if _, ok := metrics["sink"]; ok {
 		t.Fatal("uninstrumented sink must not fabricate progress")
 	}
-	info, err := db.GetService(context.Background(), r.runID + "/source")
+	info, err := db.GetService(context.Background(), r.runID+"/source")
 	if err != nil {
 		t.Fatal(err)
 	}
