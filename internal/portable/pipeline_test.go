@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/withobsrvr/flowctl/internal/model"
@@ -117,5 +118,51 @@ func TestRunWithJQFilter(t *testing.T) {
 	want := "{\"asset\":\"USDC\",\"amount\":\"12500000000000000001\"}\n"
 	if string(actual) != want {
 		t.Fatalf("unexpected jq output:\n got: %s\nwant: %s", actual, want)
+	}
+}
+
+func TestRunObservedCapturesStatusWithoutChangingDataPipe(t *testing.T) {
+	dir := t.TempDir()
+	output := filepath.Join(dir, "output.ndjson")
+	record := `{"_schema":"nebu.status.v1","state":"done","lifecycle":"succeeded","run_id":"observability-test","component_id":"source","ts":"2026-12-13T14:00:00Z","events_processed":1}`
+	sourceScript := "printf '%s\\n' '" + record + "' > \"$NEBU_STATUS_FILE\"; printf '%s\\n' '{\"asset\":\"USDC\"}'"
+	p := &model.Pipeline{Spec: model.Spec{
+		Driver: Driver,
+		Sources: []model.Component{{ID: "source", Command: []string{"sh", "-c", sourceScript}}},
+		Sinks: []model.Component{{ID: "sink", Command: []string{"tee", output}}},
+	}}
+	var mu sync.Mutex
+	var observations []Observation
+	err := RunObserved(context.Background(), p, "observability-test", func(o Observation) {
+		mu.Lock()
+		defer mu.Unlock()
+		observations = append(observations, o)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != "{\"asset\":\"USDC\"}\n" {
+		t.Fatalf("status polluted stdout data: %q", b)
+	}
+	var foundStart, foundStatus, foundExit bool
+	for _, o := range observations {
+		if o.ComponentID != "source" {
+			continue
+		}
+		switch o.Kind {
+		case "started":
+			foundStart = true
+		case "status":
+			foundStatus = o.Status != nil && o.Status.State == "done"
+		case "exited":
+			foundExit = o.Err == nil
+		}
+	}
+	if !foundStart || !foundStatus || !foundExit {
+		t.Fatalf("missing process or status observations: %+v", observations)
 	}
 }
