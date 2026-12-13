@@ -117,7 +117,7 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 		for i, stage := range stages {
 			statusFiles[i] = statusFile{
 				componentID: stage.ID,
-				path: filepath.Join(statusDir, fmt.Sprintf("stage-%d.ndjson", i)),
+				path:        filepath.Join(statusDir, fmt.Sprintf("stage-%d.ndjson", i)),
 			}
 		}
 	}
