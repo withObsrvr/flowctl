@@ -52,14 +52,15 @@ func newPortableReporter(r *PipelineRunner) (*portableReporter, error) {
 			role:         role,
 			processState: "starting",
 		}
-		// Use a per-run service ID so concurrent invocations never overwrite
-		// each other's registration, even with identical pipeline stage IDs.
+		// The control-plane persistence layer keys services by ComponentInfo.Id.
+		// Both the declared component ID and registered service ID must therefore
+		// be run-scoped, while Name remains the short operator-facing stage ID.
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_, err := client.RegisterComponent(ctx, &flowctlv1.RegisterRequest{
 			ComponentId: r.runID + "/" + id,
 			Component: &flowctlv1.ComponentInfo{
-				Id:       id,
+				Id:       r.runID + "/" + id,
 				Name:     id,
 				Type:     role,
 				Endpoint: "stdio",
