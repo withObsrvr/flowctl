@@ -83,6 +83,12 @@ func Stages(p *model.Pipeline) ([]Stage, error) {
 // All stages are concurrent; bounded OS pipes provide backpressure.
 // Success means every child exited zero, NOT a durable sink acknowledgment.
 func Run(ctx context.Context, p *model.Pipeline) error {
+	return RunWithIdentity(ctx, p, "")
+}
+
+// RunWithIdentity uses the control plane's run ID when one is provided.
+// Standalone execution generates its own run identity.
+func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error {
 	stages, err := Stages(p)
 	if err != nil {
 		return err
@@ -90,7 +96,9 @@ func Run(ctx context.Context, p *model.Pipeline) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	runID := uuid.NewString()
+	if runID == "" {
+		runID = uuid.NewString()
+	}
 	cmds := make([]*exec.Cmd, len(stages))
 	readers := make([]*os.File, 0, len(stages)-1)
 	writers := make([]*os.File, 0, len(stages)-1)
