@@ -19,9 +19,8 @@ import (
 // RunPortable runs a linear process pipeline with flowctl's persistent
 // pipeline-run control plane, without requiring gRPC per data processor.
 //
-// This currently records run-level lifecycle. Per-component health, automatic
-// restarts, source checkpoints and durable sink acknowledgments remain future
-// extensions to the lightweight driver.
+// Opt-in bounded delivery validates end-of-window receipts. Resuming from a
+// persistent checkpoint is a separate extension.
 func (r *PipelineRunner) RunPortable() error {
 	if _, err := portable.Stages(r.pipeline); err != nil {
 		return err
@@ -114,9 +113,13 @@ func (r *PipelineRunner) updatePortableStatus(state flowctlpb.RunStatus, failure
 	// run record. The operator receives full diagnostics through stderr.
 	var failureRecord string
 	if failure != nil {
+		cause := "PROCESS_FAILURE"
+		if errors.Is(failure, portable.ErrDeliveryReceipt) {
+			cause = "DELIVERY_UNCONFIRMED"
+		}
 		record, _ := json.Marshal(map[string]string{
 			"driver": "stdio",
-			"cause":  "PROCESS_FAILURE",
+			"cause":  cause,
 		})
 		failureRecord = string(record)
 	}

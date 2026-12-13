@@ -37,7 +37,17 @@ package pipeline
 	description?: string
 	
 	// Optional driver for deployment
-	driver?: "docker" | "kubernetes" | "k8s" | "nomad" | "local"
+	driver?: "docker" | "kubernetes" | "k8s" | "nomad" | "local" | "stdio"
+
+	// Only the stdio driver accepts an opt-in bounded delivery window.
+	delivery?: {
+		stream: string & =~"^[A-Za-z0-9./_:-]{1,200}$"
+		from: uint64 & >0
+		through: uint64 & >=from
+	}
+	if delivery != _|_ {
+		driver: "stdio"
+	}
 	
 	// Explicit opt-out for components that only register with the control plane.
 	registrationOnly?: bool
@@ -46,10 +56,14 @@ package pipeline
 	sources: [...#SourceComponent]
 	
 	// Optional list of processors - use ProcessorComponent to enforce processor-specific rules
-	processors?: [...#ProcessorComponent]
+	processors?: [...#BaseComponent]
 	
 	// Sinks - can be empty if pipelines are present
-	sinks: [...#SinkComponent]
+	sinks: [...#BaseComponent]
+	if driver == _|_ || driver != "stdio" {
+		processors?: [...#ProcessorComponent]
+		sinks: [...#SinkComponent]
+	}
 	
 	// Optional list of complete pipelines as components
 	pipelines?: [...#PipelineComponent]
@@ -78,6 +92,9 @@ package pipeline
 
 	// Optional arguments (used with both image and command)
 	args?: [...string]
+
+	// Optional upstream components; required by non-stdio processor and sink definitions.
+	inputs?: [...string]
 
 	// Validation: must have either image or command (but not both)
 	_validExecution: (image != _|_ && command == _|_) || (image == _|_ && command != _|_)

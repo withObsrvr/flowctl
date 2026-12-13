@@ -39,6 +39,9 @@ func Stages(p *model.Pipeline) ([]Stage, error) {
 	if p.Spec.Driver != Driver {
 		return nil, fmt.Errorf("unsupported portable driver %q", p.Spec.Driver)
 	}
+	if err := validateDelivery(p.Spec.Delivery); err != nil {
+		return nil, err
+	}
 	if len(p.Spec.Sources) != 1 {
 		return nil, fmt.Errorf("stdio driver requires exactly one source; got %d", len(p.Spec.Sources))
 	}
@@ -90,7 +93,8 @@ func Stages(p *model.Pipeline) ([]Stage, error) {
 
 // Run executes one source -> zero or more transforms -> one sink.
 // All stages are concurrent; bounded OS pipes provide backpressure.
-// Success means every child exited zero, NOT a durable sink acknowledgment.
+// With delivery enabled, success also requires exact source and sink receipts.
+// Otherwise, zero exits do not imply durable delivery.
 func Run(ctx context.Context, p *model.Pipeline) error {
 	return RunWithIdentity(ctx, p, "")
 }
@@ -113,6 +117,14 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 
 	if runID == "" {
 		runID = uuid.NewString()
+	}
+	var delivery *deliveryAttempt
+	if p.Spec.Delivery != nil {
+		delivery, err = newDeliveryAttempt(*p.Spec.Delivery, runID)
+		if err != nil {
+			return err
+		}
+		defer delivery.close()
 	}
 	var statusFiles []statusFile
 	if observe != nil {
@@ -166,6 +178,15 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 			// This opt-in nebu environment convention is ignored by ordinary
 			// Unix tools. Status is separate from the data stream.
 			cmd.Env = append(cmd.Env, "NEBU_STATUS_FILE="+statusFiles[i].path)
+		}
+		if delivery != nil {
+			cmd.Env = stripDeliveryEnv(cmd.Env)
+			switch i {
+			case 0:
+				cmd.Env = append(cmd.Env, delivery.endpointEnv("source_complete")...)
+			case len(stages) - 1:
+				cmd.Env = append(cmd.Env, delivery.endpointEnv("sink_committed")...)
+			}
 		}
 		cmds[i] = cmd
 	}
@@ -279,6 +300,14 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 	}
 	if ctx.Err() != nil {
 		return ctx.Err()
+	}
+	if delivery != nil {
+		if err := delivery.verify("source_complete", stages[0].ID); err != nil {
+			return err
+		}
+		if err := delivery.verify("sink_committed", stages[len(stages)-1].ID); err != nil {
+			return err
+		}
 	}
 	return nil
 }

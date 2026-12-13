@@ -20,12 +20,20 @@ type Metadata struct {
 type Spec struct {
 	Description      string                 `yaml:"description,omitempty" json:"description,omitempty"`
 	Driver           string                 `yaml:"driver,omitempty" json:"driver,omitempty"`
+	Delivery         *DeliveryWindow        `yaml:"delivery,omitempty" json:"delivery,omitempty"`
 	RegistrationOnly bool                   `yaml:"registrationOnly,omitempty" json:"registrationOnly,omitempty"`
 	Sources          []Component            `yaml:"sources" json:"sources"`
 	Processors       []Component            `yaml:"processors" json:"processors"`
 	Sinks            []Component            `yaml:"sinks" json:"sinks"`
 	Pipelines        []Component            `yaml:"pipelines,omitempty" json:"pipelines,omitempty"` // New: complete pipelines as components
 	Config           map[string]interface{} `yaml:"config,omitempty" json:"config,omitempty"`
+}
+
+// DeliveryWindow opts a stdio pipeline into bounded, receipt-verified execution.
+type DeliveryWindow struct {
+	Stream  string `yaml:"stream" json:"stream"`
+	From    uint64 `yaml:"from" json:"from"`
+	Through uint64 `yaml:"through" json:"through"`
 }
 
 // Component represents a pipeline component (source, processor, sink, or pipeline)

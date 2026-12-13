@@ -9,6 +9,7 @@ import (
 
 	"github.com/withobsrvr/flowctl/internal/components"
 	"github.com/withobsrvr/flowctl/internal/model"
+	"github.com/withobsrvr/flowctl/internal/portable"
 	"github.com/withobsrvr/flowctl/internal/utils/logger"
 	"go.uber.org/zap"
 	"gopkg.in/yaml.v3"
@@ -151,6 +152,10 @@ func validatePipeline(pipeline *model.Pipeline) error {
 
 	if pipeline.Metadata.Name == "" {
 		return fmt.Errorf("metadata.name is required")
+	}
+
+	if pipeline.Spec.Delivery != nil && pipeline.Spec.Driver != portable.Driver {
+		return fmt.Errorf("delivery requires the stdio driver")
 	}
 
 	// Check that we have at least one component (source or pipeline)
