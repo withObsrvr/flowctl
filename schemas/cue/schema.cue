@@ -48,6 +48,13 @@ package pipeline
 			path: string & !=""
 			revision: string & =~"^[A-Za-z0-9./_:-]{1,200}$"
 		}
+		retry?: {
+			attempts: int & >=2 & <=5
+			replay_safe_sink: true
+		}
+		if retry != _|_ {
+			checkpoint: _
+		}
 	}
 	if delivery != _|_ {
 		driver: "stdio"

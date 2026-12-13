@@ -110,8 +110,7 @@ func (p *portableReporter) Observe(ev portable.Observation) {
 	}
 	switch ev.Kind {
 	case "started":
-		c.processState = "running"
-		c.pid = ev.PID
+		*c = portableComponent{role: c.role, processState: "running", pid: ev.PID}
 	case "status":
 		if ev.Status == nil {
 			return

@@ -59,7 +59,7 @@ The source and transforms write records on stdout; the sink consumes stdin. In t
 2. Ingest each stage's `nebu.status.v1` status stream and publish per-stage status and throughput in the already-persisted pipeline run.
 3. Extend flowctl's control-plane inspect/stop behavior with per-stage process details and verify cross-process cancellation.
 4. Implement a gRPC bridge as an **optional adapter**, preserving provenance and many-to-one/one-to-many cardinality.
-5. Add replay and interruption tests around the bounded delivery and checkpoint protocols below.
+5. Verify bounded retries and crash replay against exact sink output.
 
 **Design choice:** portable processes are the default low-friction substrate; a gRPC adapter is for interoperability with existing gRPC pipelines, not a requirement imposed on jq or Python programs.
 
@@ -165,4 +165,30 @@ The checkpoint and sink are separate stores. If Flowctl stops after a sink
 commit but before writing the checkpoint, the next invocation replays the
 uncheckpointed range. Use a replay-safe sink; the example deduplicates
 by stream and position. Recovery is from process interruption with the same
-local store, not from loss of that disk. This feature does not schedule retries.
+local store, not from loss of that disk. Automatic retries require the separate opt-in below.
+
+### Opt in to bounded retries (C3.3)
+
+With the checkpoint above and a **replay-safe sink**, opt in under
+`spec.delivery`:
+
+```yaml
+    retry:
+      attempts: 3
+      replay_safe_sink: true
+```
+
+Attempts are capped at five and the default is one. A nonzero child exit or an
+unconfirmed receipt may retry the uncheckpointed window with a short,
+cancellation-aware delay. Setup, checkpoint/storage errors and cancellation
+do not retry. Flowctl holds the checkpoint lock across attempts. The same
+logical run ID remains on telemetry; each attempt has separate receipt paths
+and a distinct `FLOWCTL_DELIVERY_RUN_ID`. Receipt-aware endpoints should use
+that value for their receipt's `run_id` (it equals `FLOWCTL_RUN_ID` on
+single-attempt runs). Stages should not leave detached work running after exit.
+
+A retry may redo work even if the previous sink commit was durable. Flowctl
+does not provide generic exactly-once effects. Interruption tests run a real
+CLI and SQLite sink and verify replay after a hard kill on either side of
+the sink commit; a portable-runner subprocess test verifies reopen and no
+stage launch after a hard kill immediately after checkpoint commit.

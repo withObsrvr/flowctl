@@ -11,7 +11,7 @@ def publish(kind, stream, first, last):
     temp = target.with_suffix(".tmp")
     temp.write_text(json.dumps({
         "_schema": "flowctl.delivery.v1", "kind": kind,
-        "run_id": os.environ["FLOWCTL_RUN_ID"],
+        "run_id": os.environ["FLOWCTL_DELIVERY_RUN_ID"],
         "component_id": os.environ["FLOWCTL_COMPONENT_ID"],
         "stream": stream, "from": first, "through": last,
     }), encoding="utf-8")

@@ -108,38 +108,98 @@ func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error
 // RunObserved executes the portable pipeline and emits stage lifecycle plus
 // validated nebu.status.v1 observations. It never touches stdout.
 func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe Observer) error {
+	return runObserved(ctx, p, runID, observe, os.Stderr)
+}
+
+var errStageExited = errors.New("stdio stage exited unsuccessfully")
+
+// status is separated from stage/data output so the caller can capture
+// checkpoint and retry decisions without intercepting child process pipes.
+func runObserved(ctx context.Context, p *model.Pipeline, runID string, observe Observer, status io.Writer) error {
 	stages, err := Stages(p)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
 	if runID == "" {
 		runID = uuid.NewString()
 	}
-	var delivery *deliveryAttempt
+	if p.Spec.Delivery == nil {
+		return runStages(ctx, stages, runID, observe, nil, runID)
+	}
+	window := *p.Spec.Delivery
 	var checkpoint *checkpointStore
-	if p.Spec.Delivery != nil {
-		window := *p.Spec.Delivery
-		if window.Checkpoint != nil {
-			checkpoint, err = openCheckpoint(p)
-			if err != nil {
-				return err
-			}
-			defer checkpoint.close()
-			if err := ctx.Err(); err != nil {
-				return err
-			}
-			var work bool
-			window, work = checkpoint.resume(window)
-			if !work {
-				fmt.Fprintf(os.Stderr, "stdio: already committed through %d; no stages started\n", checkpoint.record.Through)
-				return nil
-			}
-			fmt.Fprintf(os.Stderr, "stdio: processing source positions %d..%d\n", window.From, window.Through)
+	if window.Checkpoint != nil {
+		checkpoint, err = openCheckpoint(p)
+		if err != nil {
+			return err
 		}
-		delivery, err = newDeliveryAttempt(window, runID)
+		defer checkpoint.close()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		var work bool
+		window, work = checkpoint.resume(window)
+		if !work {
+			fmt.Fprintf(status, "stdio: already committed through %d; no stages started\n", checkpoint.record.Through)
+			return nil
+		}
+		fmt.Fprintf(status, "stdio: processing source positions %d..%d\n", window.From, window.Through)
+	}
+	attempts := 1
+	if window.Retry != nil {
+		attempts = window.Retry.Attempts
+	}
+	for n := 1; n <= attempts; n++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		attemptID := runID // preserve receipt compatibility for one-attempt runs
+		if attempts > 1 {
+			attemptID = uuid.NewString()
+			fmt.Fprintf(status, "stdio: delivery attempt %d/%d\n", n, attempts)
+		}
+		err = runStages(ctx, stages, runID, observe, &window, attemptID)
+		if err == nil {
+			break
+		}
+		if n == attempts || !(errors.Is(err, errStageExited) || errors.Is(err, ErrDeliveryReceipt)) {
+			return err
+		}
+		fmt.Fprintln(status, "stdio: delivery attempt failed; retrying uncheckpointed window")
+		if err := waitForDeliveryRetry(ctx, n); err != nil {
+			return err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if checkpoint != nil {
+		if err := checkpoint.commit(window, runID); err != nil {
+			return err
+		}
+		fmt.Fprintf(status, "stdio: committed checkpoint through %d\n", window.Through)
+	}
+	return nil
+}
+
+func waitForDeliveryRetry(ctx context.Context, failedAttempt int) error {
+	timer := time.NewTimer(time.Duration(failedAttempt) * 250 * time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+func runStages(ctx context.Context, stages []Stage, runID string, observe Observer, window *model.DeliveryWindow, attemptID string) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var delivery *deliveryAttempt
+	if window != nil {
+		var err error
+		delivery, err = newDeliveryAttempt(*window, attemptID)
 		if err != nil {
 			return err
 		}
@@ -298,7 +358,12 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 			if ctx.Err() != nil {
 				first = fmt.Errorf("component %s interrupted: %w", res.id, ctx.Err())
 			} else {
-				first = fmt.Errorf("component %s failed: %w", res.id, res.err)
+				var exit *exec.ExitError
+				if errors.As(res.err, &exit) {
+					first = fmt.Errorf("%w: component %s failed: %w", errStageExited, res.id, res.err)
+				} else {
+					first = fmt.Errorf("component %s failed: %w", res.id, res.err)
+				}
 			}
 			cancel()
 		}
@@ -326,15 +391,6 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 		}
 		if err := delivery.verify("sink_committed", stages[len(stages)-1].ID); err != nil {
 			return err
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		if checkpoint != nil {
-			if err := checkpoint.commit(delivery.window, runID); err != nil {
-				return err
-			}
-			fmt.Fprintf(os.Stderr, "stdio: committed checkpoint through %d\n", delivery.window.Through)
 		}
 	}
 	return nil
