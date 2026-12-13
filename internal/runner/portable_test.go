@@ -1,10 +1,14 @@
 package runner
 
 import (
+	"context"
+	"path/filepath"
 	"testing"
 
 	"github.com/withobsrvr/flowctl/internal/model"
 	"github.com/withobsrvr/flowctl/internal/portable"
+	"github.com/withobsrvr/flowctl/internal/storage"
+	flowctlpb "github.com/withobsrvr/flowctl/proto"
 )
 
 func TestRunPortableRecordsManagedRun(t *testing.T) {
@@ -22,10 +26,11 @@ func TestRunPortableRecordsManagedRun(t *testing.T) {
 			},
 		},
 	}
+	dbPath := filepath.Join(t.TempDir(), "portable.db")
 	r, err := NewPipelineRunner(p, Config{
 		OrchestratorType: "process",
 		ControlPlanePort: 0,
-		NoPersistence:    true,
+		DBPath:          dbPath,
 	})
 	if err != nil {
 		t.Fatalf("create runner: %v", err)
@@ -35,5 +40,20 @@ func TestRunPortableRecordsManagedRun(t *testing.T) {
 	}
 	if r.runID == "" {
 		t.Fatal("expected managed run identity")
+	}
+	db := storage.NewBoltDBStorage(&storage.BoltOptions{Path: dbPath})
+	if err := db.Open(); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	run, err := db.GetPipelineRun(context.Background(), r.runID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if run.Run.GetStatus() != flowctlpb.RunStatus_RUN_STATUS_COMPLETED {
+		t.Fatalf("expected persisted completed run, got %v", run.Run.GetStatus())
+	}
+	if len(run.Run.GetMetrics().GetComponentMetrics()) != 2 {
+		t.Fatalf("missing stage metrics: %#v", run.Run.GetMetrics().GetComponentMetrics())
 	}
 }
