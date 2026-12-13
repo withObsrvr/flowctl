@@ -24,6 +24,8 @@ type portableComponent struct {
 	targetLedger  *uint64
 	ledgerLag     *uint64
 	processed     *uint64
+	lastSampleAt  time.Time
+	rate          *float64
 }
 
 type portableReporter struct {
@@ -124,7 +126,18 @@ func (p *portableReporter) Observe(ev portable.Observation) {
 			c.ledgerLag = ev.Status.LedgerLag
 		}
 		if ev.Status.EventsProcessed != nil {
+			now := time.Now()
+			if c.processed != nil && !c.lastSampleAt.IsZero() && now.After(c.lastSampleAt) {
+				delta := now.Sub(c.lastSampleAt).Seconds()
+				if *ev.Status.EventsProcessed >= *c.processed && delta > 0 {
+					rate := float64(*ev.Status.EventsProcessed-*c.processed) / delta
+					c.rate = &rate
+				} else {
+					c.rate = nil // never report a negative rate after counter reset
+				}
+			}
 			c.processed = ev.Status.EventsProcessed
+			c.lastSampleAt = now
 		}
 	case "exited":
 		if ev.Err != nil {
@@ -167,6 +180,12 @@ func (p *portableReporter) snapshot() (map[string]map[string]string, map[string]
 			fields["ledger_lag"] = strconv.FormatUint(*c.ledgerLag, 10)
 		}
 		cm := &flowctlpb.ComponentMetrics{}
+		if c.rate != nil {
+			fields["events_per_second"] = strconv.FormatFloat(*c.rate, 'f', 2, 64)
+			if c.role == flowctlv1.ComponentType_COMPONENT_TYPE_CONSUMER {
+				metrics.EventsPerSecond = *c.rate
+			}
+		}
 		if c.processed != nil {
 			fields["events_processed"] = strconv.FormatUint(*c.processed, 10)
 			// nebu reports consumed records for transforms and sinks. Do not
