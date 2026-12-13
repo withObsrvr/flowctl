@@ -127,7 +127,7 @@ func TestRunObservedCapturesStatusWithoutChangingDataPipe(t *testing.T) {
 	record := `{"_schema":"nebu.status.v1","state":"done","lifecycle":"succeeded","run_id":"observability-test","component_id":"source","ts":"2026-12-13T14:00:00Z","events_processed":1}`
 	sourceScript := "printf '%s\\n' '" + record + "' > \"$NEBU_STATUS_FILE\"; printf '%s\\n' '{\"asset\":\"USDC\"}'"
 	p := &model.Pipeline{Spec: model.Spec{
-		Driver: Driver,
+		Driver:  Driver,
 		Sources: []model.Component{{ID: "source", Command: []string{"sh", "-c", sourceScript}}},
 		Sinks:   []model.Component{{ID: "sink", Command: []string{"tee", output}}},
 	}}
