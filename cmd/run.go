@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"github.com/withobsrvr/flowctl/internal/runner"
 	"github.com/withobsrvr/flowctl/internal/portable"
+	"github.com/withobsrvr/flowctl/internal/runner"
 	"github.com/withobsrvr/flowctl/internal/utils/logger"
 	"go.uber.org/zap"
 )
@@ -73,8 +73,12 @@ func runV1Pipeline(cmd *cobra.Command, pipelineFile string) error {
 
 	// Opt-in process-only pipeline: no sidecar gRPC services required.
 	if pipeline.Spec.Driver == portable.Driver {
-		if orchestratorType != "process" { return fmt.Errorf("stdio driver requires --orchestrator process") }
-		if useExternalCP { return fmt.Errorf("stdio driver does not yet support an external control plane") }
+		if orchestratorType != "process" {
+			return fmt.Errorf("stdio driver requires --orchestrator process")
+		}
+		if useExternalCP {
+			return fmt.Errorf("stdio driver does not yet support an external control plane")
+		}
 		ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
 		defer stop()
 		return portable.Run(ctx, pipeline)
