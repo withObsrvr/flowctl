@@ -70,8 +70,8 @@ breaks one needs an ADR.
   plane. The control plane still owns run-state and health reporting, so an outage can
   interrupt setup or observability. Ordinary gRPC and stdio do not carry a checkpoint
   guarantee. The opt-in bounded stdio mode verifies terminal source and sink receipts
-  without routing data through the control plane (ADR 0004); it does not yet persist a
-  recovery checkpoint. See `internal/runner/stream_orchestrator.go` and
+  without routing data through the control plane (ADR 0004). Its optional local
+  checkpoint only advances after those receipts are verified (ADR 0005). See `internal/runner/stream_orchestrator.go` and
   `internal/runner/pipeline_runner.go`.
 - **FC-2 Events carry provenance.** Every event crossing a component boundary MUST carry
   its type and version, the network, the ledger it derives from, a correlation ID and a

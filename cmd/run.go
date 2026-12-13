@@ -81,6 +81,9 @@ func runV1Pipeline(cmd *cobra.Command, pipelineFile string) error {
 		if _, err := portable.Stages(pipeline); err != nil {
 			return fmt.Errorf("invalid stdio pipeline: %w", err)
 		}
+		if runNoPersistence && pipeline.Spec.Delivery != nil && pipeline.Spec.Delivery.Checkpoint != nil {
+			return fmt.Errorf("delivery checkpoint cannot be used with --no-persistence")
+		}
 		managed, err := runner.NewPipelineRunner(pipeline, runner.Config{
 			OrchestratorType:    "process",
 			ControlPlaneAddress: controlPlaneAddress,

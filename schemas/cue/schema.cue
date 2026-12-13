@@ -44,6 +44,10 @@ package pipeline
 		stream: string & =~"^[A-Za-z0-9./_:-]{1,200}$"
 		from: uint64 & >0
 		through: uint64 & >=from
+		checkpoint?: {
+			path: string & !=""
+			revision: string & =~"^[A-Za-z0-9./_:-]{1,200}$"
+		}
 	}
 	if delivery != _|_ {
 		driver: "stdio"

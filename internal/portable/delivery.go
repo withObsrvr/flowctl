@@ -41,18 +41,30 @@ func validateDelivery(window *model.DeliveryWindow) error {
 	if window == nil {
 		return nil
 	}
-	if window.Stream == "" || len(window.Stream) > 200 {
+	if !validDeliveryIdentity(window.Stream) {
 		return errors.New("delivery.stream must contain 1–200 letters, digits, or ./_:- characters")
 	}
-	for _, r := range window.Stream {
-		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("./_:-", r)) {
-			return errors.New("delivery.stream must contain 1–200 letters, digits, or ./_:- characters")
+	if c := window.Checkpoint; c != nil {
+		if strings.TrimSpace(c.Path) == "" || !validDeliveryIdentity(c.Revision) {
+			return errors.New("delivery.checkpoint requires a local path and a revision identifier")
 		}
 	}
 	if window.From == 0 || window.Through < window.From {
 		return errors.New("delivery requires 0 < from <= through")
 	}
 	return nil
+}
+
+func validDeliveryIdentity(value string) bool {
+	if value == "" || len(value) > 200 {
+		return false
+	}
+	for _, r := range value {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("./_:-", r)) {
+			return false
+		}
+	}
+	return true
 }
 
 func newDeliveryAttempt(window model.DeliveryWindow, runID string) (*deliveryAttempt, error) {

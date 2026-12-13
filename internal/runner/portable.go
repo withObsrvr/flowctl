@@ -19,8 +19,7 @@ import (
 // RunPortable runs a linear process pipeline with flowctl's persistent
 // pipeline-run control plane, without requiring gRPC per data processor.
 //
-// Opt-in bounded delivery validates end-of-window receipts. Resuming from a
-// persistent checkpoint is a separate extension.
+// Opt-in bounded delivery can verify receipts and resume from a local checkpoint.
 func (r *PipelineRunner) RunPortable() error {
 	if _, err := portable.Stages(r.pipeline); err != nil {
 		return err
@@ -116,6 +115,8 @@ func (r *PipelineRunner) updatePortableStatus(state flowctlpb.RunStatus, failure
 		cause := "PROCESS_FAILURE"
 		if errors.Is(failure, portable.ErrDeliveryReceipt) {
 			cause = "DELIVERY_UNCONFIRMED"
+		} else if errors.Is(failure, portable.ErrCheckpoint) {
+			cause = "CHECKPOINT_FAILURE"
 		}
 		record, _ := json.Marshal(map[string]string{
 			"driver": "stdio",
