@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -275,32 +276,37 @@ func TestHeartbeatLoopContextCancellation(t *testing.T) {
 }
 
 func TestHeartbeatLoopContinuesOnError(t *testing.T) {
-	callCount := 0
+	var calls atomic.Uint32
+	second := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		callCount++
-		// First call fails, subsequent succeed
-		if callCount == 1 {
+		switch calls.Add(1) {
+		case 1:
 			w.WriteHeader(http.StatusInternalServerError)
-		} else {
+		case 2:
+			w.WriteHeader(http.StatusOK)
+			close(second)
+		default:
 			w.WriteHeader(http.StatusOK)
 		}
 	}))
 	defer server.Close()
 
 	client := NewClient(server.URL, "123", "session", "secret")
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		client.StartHeartbeatLoop(ctx, 10*time.Millisecond)
+	}()
+	defer func() {
+		cancel()
+		<-done
+	}()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
-	defer cancel()
-
-	// Start heartbeat loop
-	go client.StartHeartbeatLoop(ctx, 50*time.Millisecond)
-
-	// Wait for loop to run
-	<-ctx.Done()
-
-	// Should have attempted multiple calls despite first failure
-	if callCount < 2 {
-		t.Errorf("Expected at least 2 heartbeat attempts, got %d", callCount)
+	select {
+	case <-second:
+	case <-time.After(3 * time.Second):
+		t.Fatalf("heartbeat did not retry after the first error; got %d attempts", calls.Load())
 	}
 }
 

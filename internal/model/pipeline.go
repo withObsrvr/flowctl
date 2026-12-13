@@ -31,9 +31,16 @@ type Spec struct {
 
 // DeliveryWindow opts a stdio pipeline into bounded, receipt-verified execution.
 type DeliveryWindow struct {
-	Stream  string `yaml:"stream" json:"stream"`
-	From    uint64 `yaml:"from" json:"from"`
-	Through uint64 `yaml:"through" json:"through"`
+	Stream     string              `yaml:"stream" json:"stream"`
+	From       uint64              `yaml:"from" json:"from"`
+	Through    uint64              `yaml:"through" json:"through"`
+	Checkpoint *DeliveryCheckpoint `yaml:"checkpoint,omitempty" json:"checkpoint,omitempty"`
+}
+
+// DeliveryCheckpoint opts into a local store bound to this pipeline revision.
+type DeliveryCheckpoint struct {
+	Path     string `yaml:"path" json:"path"`
+	Revision string `yaml:"revision" json:"revision"`
 }
 
 // Component represents a pipeline component (source, processor, sink, or pipeline)

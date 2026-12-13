@@ -59,7 +59,7 @@ The source and transforms write records on stdout; the sink consumes stdin. In t
 2. Ingest each stage's `nebu.status.v1` status stream and publish per-stage status and throughput in the already-persisted pipeline run.
 3. Extend flowctl's control-plane inspect/stop behavior with per-stage process details and verify cross-process cancellation.
 4. Implement a gRPC bridge as an **optional adapter**, preserving provenance and many-to-one/one-to-many cardinality.
-5. Add checkpoint commits and restart around the opt-in bounded delivery protocol below.
+5. Add replay and interruption tests around the bounded delivery and checkpoint protocols below.
 
 **Design choice:** portable processes are the default low-friction substrate; a gRPC adapter is for interoperability with existing gRPC pipelines, not a requirement imposed on jq or Python programs.
 
@@ -128,6 +128,41 @@ component, stream and exact inclusive range. Run the SQLite example with `flowct
 An absent, stale, partial, or
 malformed receipt fails the run. Telemetry, EOF, output row counts and process
 exit are not receipts. The receipt files are attempt-local and are not saved
-as checkpoints. C3.1 neither resumes a run nor rolls back sink effects on
-failure. Re-executing an ambiguous run can repeat committed effects; use a
+as checkpoints. Receipt-only execution does not resume a run or roll back
+sink effects on failure. Re-executing an ambiguous run can repeat committed effects; use a
 sink that deduplicates using stable event identities.
+
+### Resume from a local checkpoint (C3.2)
+
+Add a checkpoint to your delivery window:
+
+```yaml
+  delivery:
+    stream: testnet:fixture
+    from: 1
+    through: 2
+    checkpoint:
+      path: portable-checkpoint.db
+      revision: fixture-v1
+```
+
+Use a dedicated local path (relative to the current working directory or
+absolute), distinct from the embedded control-plane database. Create the
+parent directory first. The store belongs to one pipeline name, namespace,
+stream, initial position, and revision. Treat the revision as a contract
+identifier: change it and use a new checkpoint file when changing the source,
+storage destination, or transformation in a way that changes replay semantics.
+Do not use `--no-persistence` with this mode.
+
+To extend a run, leave `from` and the checkpoint identity unchanged and increase
+`through`. With a committed checkpoint through 2, requesting through 6 starts
+the next invocation at 3. Asking for an already covered window launches no
+stages. Flowctl holds an exclusive local checkpoint lock across the run and
+commits the new position only after it verifies both C3.1 receipts. Missing
+receipts cannot advance it.
+
+The checkpoint and sink are separate stores. If Flowctl stops after a sink
+commit but before writing the checkpoint, the next invocation replays the
+uncheckpointed range. Use a replay-safe sink; the example deduplicates
+by stream and position. Recovery is from process interruption with the same
+local store, not from loss of that disk. This feature does not schedule retries.

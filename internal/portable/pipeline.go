@@ -119,8 +119,27 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 		runID = uuid.NewString()
 	}
 	var delivery *deliveryAttempt
+	var checkpoint *checkpointStore
 	if p.Spec.Delivery != nil {
-		delivery, err = newDeliveryAttempt(*p.Spec.Delivery, runID)
+		window := *p.Spec.Delivery
+		if window.Checkpoint != nil {
+			checkpoint, err = openCheckpoint(p)
+			if err != nil {
+				return err
+			}
+			defer checkpoint.close()
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+			var work bool
+			window, work = checkpoint.resume(window)
+			if !work {
+				fmt.Fprintf(os.Stderr, "stdio: already committed through %d; no stages started\n", checkpoint.record.Through)
+				return nil
+			}
+			fmt.Fprintf(os.Stderr, "stdio: processing source positions %d..%d\n", window.From, window.Through)
+		}
+		delivery, err = newDeliveryAttempt(window, runID)
 		if err != nil {
 			return err
 		}
@@ -307,6 +326,15 @@ func RunObserved(ctx context.Context, p *model.Pipeline, runID string, observe O
 		}
 		if err := delivery.verify("sink_committed", stages[len(stages)-1].ID); err != nil {
 			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if checkpoint != nil {
+			if err := checkpoint.commit(delivery.window, runID); err != nil {
+				return err
+			}
+			fmt.Fprintf(os.Stderr, "stdio: committed checkpoint through %d\n", delivery.window.Through)
 		}
 	}
 	return nil
