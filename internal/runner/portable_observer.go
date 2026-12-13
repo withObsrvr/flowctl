@@ -113,10 +113,18 @@ func (p *portableReporter) Observe(ev portable.Observation) {
 			return
 		}
 		c.reportedState = ev.Status.State
-		c.currentLedger = ev.Status.CurrentLedger
-		c.targetLedger = ev.Status.TargetLedger
-		c.ledgerLag = ev.Status.LedgerLag
-		c.processed = ev.Status.EventsProcessed
+		if ev.Status.CurrentLedger != nil {
+			c.currentLedger = ev.Status.CurrentLedger
+		}
+		if ev.Status.TargetLedger != nil {
+			c.targetLedger = ev.Status.TargetLedger
+		}
+		if ev.Status.LedgerLag != nil {
+			c.ledgerLag = ev.Status.LedgerLag
+		}
+		if ev.Status.EventsProcessed != nil {
+			c.processed = ev.Status.EventsProcessed
+		}
 	case "exited":
 		if ev.Err != nil {
 			c.processState = "failed"
@@ -160,7 +168,10 @@ func (p *portableReporter) snapshot() (map[string]map[string]string, map[string]
 				metrics.EventsProcessed = cm.EventsIn
 			}
 		}
-		metrics.ComponentMetrics[id] = cm
+		if c.processed != nil {
+			// Do not serialize a false zero for uninstrumented tools.
+			metrics.ComponentMetrics[id] = cm
+		}
 		values[id] = fields
 		switch {
 		case c.processState == "failed" || c.reportedState == "error":
