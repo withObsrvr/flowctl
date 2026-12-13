@@ -50,6 +50,27 @@ func runRow(run *flowctlpb.PipelineRun) cliout.Row {
 		if m.GetEventsPerSecond() > 0 {
 			row["events_per_second"] = m.GetEventsPerSecond()
 		}
+		if len(m.GetComponentMetrics()) > 0 {
+			stages := make(map[string]any, len(m.GetComponentMetrics()))
+			ids := make([]string, 0, len(m.GetComponentMetrics()))
+			for id, stats := range m.GetComponentMetrics() {
+				ids = append(ids, id)
+				stages[id] = map[string]any{
+					"events_in": stats.GetEventsIn(),
+					"events_out": stats.GetEventsOut(),
+					"bytes_in": stats.GetBytesIn(),
+					"bytes_out": stats.GetBytesOut(),
+				}
+			}
+			sort.Strings(ids)
+			var lines []string
+			for _, id := range ids {
+				stats := m.GetComponentMetrics()[id]
+				lines = append(lines, fmt.Sprintf("%s: %d reported records", id, stats.GetEventsIn()))
+			}
+			row["component_metrics"] = stages
+			row["_stage_metrics"] = strings.Join(lines, "; ")
+		}
 	}
 	if ids := run.GetComponentIds(); len(ids) > 0 {
 		row["component_ids"] = ids
@@ -385,6 +406,7 @@ var pipelinesRunInfoCmd = &cobra.Command{
 				{Label: "Events", Key: "_events"},
 				{Label: "Throughput", Key: "_throughput"},
 				{Label: "Components", Key: "component_ids", Format: joinList},
+				{Label: "Stage progress", Key: "_stage_metrics"},
 				{Label: "Error", Key: "error"},
 			},
 			Data: row,
