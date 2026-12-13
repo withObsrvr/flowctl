@@ -42,31 +42,59 @@ func (r *PipelineRunner) RunPortable() error {
 		return fmt.Errorf("portable control plane not ready: %w", err)
 	}
 	r.createPipelineRun()
-	r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_RUNNING, nil)
+	reporter, err := newPortableReporter(r)
+	if err != nil {
+		r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_FAILED, err, nil)
+		return err
+	}
+	defer reporter.Close()
+	r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_RUNNING, nil, reporter.Pulse())
+
+	// Keep the control plane's TTL fresh for tools that do not implement
+	// nebu.status.v1. The observer handles extra progress when available.
+	stopPulse := make(chan struct{})
+	pulseDone := make(chan struct{})
+	go func() {
+		defer close(pulseDone)
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-stopPulse:
+				return
+			case <-ticker.C:
+				metrics := reporter.Pulse()
+				r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_RUNNING, nil, metrics)
+			}
+		}
+	}()
 
 	ctx, stop := signal.NotifyContext(r.ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	err := portable.RunWithIdentity(ctx, r.pipeline, r.runID)
+	err = portable.RunObserved(ctx, r.pipeline, r.runID, reporter.Observe)
+	close(stopPulse)
+	<-pulseDone
+	metrics := reporter.Pulse()
 
 	switch {
 	case err == nil && ctx.Err() == nil:
-		r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_COMPLETED, nil)
+		r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_COMPLETED, nil, metrics)
 		return nil
 	case errors.Is(err, context.Canceled) || ctx.Err() != nil:
-		r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_STOPPED, nil)
+		r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_STOPPED, nil, metrics)
 		if err != nil {
 			return err
 		}
 		return ctx.Err()
 	default:
-		r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_FAILED, err)
+		r.updatePortableStatus(flowctlpb.RunStatus_RUN_STATUS_FAILED, err, metrics)
 		return err
 	}
 }
 
 // updatePortableStatus deliberately uses an independent bounded context.
 // A remote stop cancels r.ctx, but the terminal status must still be persisted.
-func (r *PipelineRunner) updatePortableStatus(state flowctlpb.RunStatus, failure error) {
+func (r *PipelineRunner) updatePortableStatus(state flowctlpb.RunStatus, failure error, metrics *flowctlpb.RunMetrics) {
 	if r.runID == "" {
 		return
 	}
@@ -92,11 +120,14 @@ func (r *PipelineRunner) updatePortableStatus(state flowctlpb.RunStatus, failure
 		})
 		failureRecord = string(record)
 	}
+	if metrics == nil {
+		metrics = &flowctlpb.RunMetrics{}
+	}
 	_, err = flowctlpb.NewControlPlaneClient(conn).UpdatePipelineRun(ctx,
 		&flowctlpb.UpdatePipelineRunRequest{
 			RunId:   r.runID,
 			Status:  state,
-			Metrics: &flowctlpb.RunMetrics{},
+			Metrics: metrics,
 			Error:   failureRecord,
 		},
 	)

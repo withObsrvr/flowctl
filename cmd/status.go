@@ -247,6 +247,11 @@ func statusComponentRecord(comp *flowctlv1.ComponentStatusResponse) map[string]a
 		"type":   strings.ToLower(strings.TrimPrefix(info.GetType().String(), "COMPONENT_TYPE_")),
 		"status": statusHealthName(comp.GetStatus()),
 	}
+	if info.GetMetadata()["driver"] == "stdio" {
+		rec["name"] = info.GetName()
+		rec["run_id"] = info.GetMetadata()["run_id"]
+		rec["process_driver"] = "stdio"
+	}
 	if v := info.GetEndpoint(); v != "" {
 		rec["endpoint"] = v
 	}
@@ -291,7 +296,11 @@ func printComponentStatus(out io.Writer, comp *flowctlv1.ComponentStatusResponse
 		lastHeartbeat = "never"
 	}
 
-	fmt.Fprintf(out, "  %s (%s)\n", comp.Component.Id, statusStr)
+	displayID := comp.Component.Id
+	if comp.Component.GetMetadata()["driver"] == "stdio" && comp.Component.GetName() != "" {
+		displayID = comp.Component.GetName()
+	}
+	fmt.Fprintf(out, "  %s (%s)\n", displayID, statusStr)
 	fmt.Fprintf(out, "    Endpoint: %s\n", comp.Component.Endpoint)
 	if uptime != "" {
 		fmt.Fprintf(out, "    Uptime: %s\n", uptime)
