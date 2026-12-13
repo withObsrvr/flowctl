@@ -35,12 +35,19 @@ type DeliveryWindow struct {
 	From       uint64              `yaml:"from" json:"from"`
 	Through    uint64              `yaml:"through" json:"through"`
 	Checkpoint *DeliveryCheckpoint `yaml:"checkpoint,omitempty" json:"checkpoint,omitempty"`
+	Retry      *DeliveryRetry      `yaml:"retry,omitempty" json:"retry,omitempty"`
 }
 
 // DeliveryCheckpoint opts into a local store bound to this pipeline revision.
 type DeliveryCheckpoint struct {
 	Path     string `yaml:"path" json:"path"`
 	Revision string `yaml:"revision" json:"revision"`
+}
+
+// DeliveryRetry opts a checkpointed run into bounded retries with a replay-safe sink.
+type DeliveryRetry struct {
+	Attempts       int  `yaml:"attempts" json:"attempts"`
+	ReplaySafeSink bool `yaml:"replay_safe_sink" json:"replay_safe_sink"`
 }
 
 // Component represents a pipeline component (source, processor, sink, or pipeline)

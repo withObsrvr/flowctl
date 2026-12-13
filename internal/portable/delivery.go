@@ -49,6 +49,11 @@ func validateDelivery(window *model.DeliveryWindow) error {
 			return errors.New("delivery.checkpoint requires a local path and a revision identifier")
 		}
 	}
+	if r := window.Retry; r != nil {
+		if window.Checkpoint == nil || !r.ReplaySafeSink || r.Attempts < 2 || r.Attempts > 5 {
+			return errors.New("delivery.retry requires a checkpoint, replay_safe_sink: true, and 2–5 attempts")
+		}
+	}
 	if window.From == 0 || window.Through < window.From {
 		return errors.New("delivery requires 0 < from <= through")
 	}
@@ -83,6 +88,7 @@ func (a *deliveryAttempt) receiptPath(kind string) string {
 
 func (a *deliveryAttempt) endpointEnv(kind string) []string {
 	return []string{
+		"FLOWCTL_DELIVERY_RUN_ID=" + a.runID,
 		"FLOWCTL_DELIVERY_STREAM=" + a.window.Stream,
 		"FLOWCTL_DELIVERY_FROM=" + strconv.FormatUint(a.window.From, 10),
 		"FLOWCTL_DELIVERY_THROUGH=" + strconv.FormatUint(a.window.Through, 10),
