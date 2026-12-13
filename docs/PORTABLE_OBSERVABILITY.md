@@ -30,7 +30,9 @@ flowctl pipelines run-info <run-id> --control-plane-port 8080
 ```
 
 The status view lists components with their role, process status, PID,
-reported nebu state and available counters. `pipelines run-info` presents
+reported nebu state and available counters. If at least two increasing
+`events_processed` samples arrive, flowctl computes the observed per-stage
+events/second rate; a single sample never produces an invented rate. `pipelines run-info` presents
 per-stage reported record counters using the existing protobuf
 `RunMetrics.component_metrics` map. Numeric fields are not inferred from
 raw pipe throughput: nebu's `events_processed` describes consumed records,
