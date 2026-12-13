@@ -118,18 +118,20 @@ func RunWithIdentity(ctx context.Context, p *model.Pipeline, runID string) error
 		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 		cmd.WaitDelay = 3 * time.Second
 		cmd.Stderr = os.Stderr
-		cmd.Env = append(os.Environ(),
-			"FLOWCTL_RUN_ID="+runID,
-			"NEBU_RUN_ID="+runID,
-			"FLOWCTL_COMPONENT_ID="+s.ID,
-			"NEBU_COMPONENT_ID="+s.ID,
-		)
+		cmd.Env = os.Environ()
 		for k, v := range s.Env {
 			if !validEnvName(k) {
 				return fmt.Errorf("invalid environment key for %s: %q", s.ID, k)
 			}
 			cmd.Env = append(cmd.Env, k+"="+v)
 		}
+		// Runtime-managed identity must take precedence over user configuration.
+		cmd.Env = append(cmd.Env,
+			"FLOWCTL_RUN_ID="+runID,
+			"NEBU_RUN_ID="+runID,
+			"FLOWCTL_COMPONENT_ID="+s.ID,
+			"NEBU_COMPONENT_ID="+s.ID,
+		)
 		cmds[i] = cmd
 	}
 
