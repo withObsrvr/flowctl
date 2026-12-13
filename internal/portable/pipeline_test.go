@@ -3,6 +3,7 @@ package portable
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -87,5 +88,34 @@ func TestRunFailsOnComponentError(t *testing.T) {
 	err := Run(context.Background(), p)
 	if err == nil || !strings.Contains(err.Error(), "transform") {
 		t.Fatalf("expected component failure, got %v", err)
+	}
+}
+
+func TestRunWithJQFilter(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip("jq executable is not installed")
+	}
+	dir := t.TempDir()
+	input := filepath.Join(dir, "input.ndjson")
+	output := filepath.Join(dir, "output.ndjson")
+	records := "{\"asset\":\"USDC\",\"amount\":\"12500000000000000001\"}\n{\"asset\":\"XLM\",\"amount\":\"10000000\"}\n"
+	if err := os.WriteFile(input, []byte(records), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := pipeline(
+		model.Component{ID: "source", Command: []string{"cat", input}},
+		model.Component{ID: "jq", Command: []string{"jq", "-c", `select(.asset == "USDC")`}},
+		model.Component{ID: "sink", Command: []string{"tee", output}},
+	)
+	if err := RunWithIdentity(context.Background(), p, "test-run-123"); err != nil {
+		t.Fatalf("jq pipeline failed: %v", err)
+	}
+	actual, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "{\"asset\":\"USDC\",\"amount\":\"12500000000000000001\"}\n"
+	if string(actual) != want {
+		t.Fatalf("unexpected jq output:\n got: %s\nwant: %s", actual, want)
 	}
 }
