@@ -12,7 +12,7 @@
 <body id="top">
 <div class="layout">
     <aside class="sidebar" aria-label="Documentation">
-      <a class="brand" href="index.html"><span>flowctl</span><span class="version">v0.0.12</span></a>
+      <a class="brand" href="index.html"><span>flowctl</span><span class="version">v0.2.0</span></a>
       <div class="sidebar-group"><div class="sidebar-title">Get started</div><a href="#top">Introduction</a><a href="#install">Install</a><a href="#first-pipeline">First pipeline</a></div>
       <div class="sidebar-group"><div class="sidebar-title">Operate</div><a href="#workflow">Operator workflow</a><a href="#troubleshooting">Troubleshooting</a></div>
       <div class="sidebar-group"><div class="sidebar-title">Learn more</div><a href="quickstart.html">Quickstart</a><a href="indexers.html">Build Stellar indexers</a><a href="flowctl-vs-nebu.html">flowctl and nebu</a><a href="llms.txt">For AI agents</a><a href="../README.md">README</a></div>
@@ -37,7 +37,7 @@ flowctl run stellar-pipeline.yaml</pre></div>
         <div class="grid three">
           <article class="card"><h3>Go install</h3><div class="code"><pre>go install github.com/withobsrvr/flowctl@latest
 export PATH="$HOME/go/bin:$PATH"
-flowctl version</pre></div><p>Requires Go 1.26.10 or newer.</p></article>
+flowctl version</pre></div><p>Requires Go 1.26.12 or newer.</p></article>
           <article class="card"><h3>Install script</h3><div class="code"><pre>curl -sSL https://flowctl.withobsrvr.com/install.sh | sh
 flowctl version</pre></div><p>Downloads a release binary. No Go toolchain required.</p></article>
           <article class="card"><h3>Build from source</h3><div class="code"><pre>git clone https://github.com/withobsrvr/flowctl.git
@@ -82,6 +82,7 @@ flowctl pipelines stop &lt;run-id&gt;</pre></div>
         </div>
         <p class="measure muted">Build and test a processor with nebu, then connect it to a supervised pipeline with flowctl.</p>
         <p><a href="indexers.html">See how to build a Stellar SDK indexer and run it with flowctl →</a></p>
+        <p class="measure">Run a linear pipeline of Nebu executables and Unix tools with <code>spec.driver: stdio</code>. For bounded backfills, a receipt-aware source and sink can confirm a window before Flowctl saves its checkpoint. <a href="PORTABLE_STDIO_PIPELINES.html">Run a portable pipeline</a>.</p>
       </section>
 
       <section id="agents" class="stack">

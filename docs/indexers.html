@@ -11,7 +11,7 @@
   <div class="layout">
     <aside class="sidebar" aria-label="Documentation">
       <a class="brand" href="index.html"><span>flowctl</span></a>
-      <div class="sidebar-group"><div class="sidebar-title">Build indexers</div><a href="#choose-path">Choose a path</a><a href="#run">Run an example</a><a href="#build">Build with the SDK</a><a href="#adapt">Adapt Nebu</a></div>
+      <div class="sidebar-group"><div class="sidebar-title">Build indexers</div><a href="#choose-path">Choose a path</a><a href="#stdio">Run Nebu over stdio</a><a href="#run">Run the gRPC starter</a><a href="#build">Build with the SDK</a><a href="#adapt">Adapt Nebu</a></div>
       <div class="sidebar-group"><div class="sidebar-title">More</div><a href="quickstart.html">Quickstart</a><a href="flowctl-vs-nebu.html">flowctl and Nebu</a><a href="building-indexers-with-stellar-sdk.html">Full guide</a><a href="https://raw.githubusercontent.com/withObsrvr/flowctl/main/docs/SKILL.md">For AI agents (raw Markdown)</a></div>
       <a href="https://github.com/withobsrvr/flowctl">GitHub ↗</a>
     </aside>
@@ -21,7 +21,7 @@
         <h1>From ledger data to an indexer you can run.</h1>
         <p class="lede">Use Stellar's Go SDK for ledger and transaction logic. Use flowctl to connect compatible sources, processors, and sinks into a local pipeline with health and run visibility. Use Nebu to explore data and prototype JSONL processors.</p>
         <p class="tagline">Keep the indexing logic yours. Choose the runtime that fits the job.</p>
-        <nav class="toc" aria-label="On this page"><span>On this page</span><a href="#choose-path">Choose a path</a><a href="#run">Run an example</a><a href="#build">Build with the SDK</a><a href="#adapt">Adapt Nebu</a></nav>
+        <nav class="toc" aria-label="On this page"><span>On this page</span><a href="#choose-path">Choose a path</a><a href="#stdio">Run Nebu over stdio</a><a href="#run">Run the gRPC starter</a><a href="#build">Build with the SDK</a><a href="#adapt">Adapt Nebu</a></nav>
       </section>
 
       <section id="choose-path" class="stack">
@@ -29,20 +29,27 @@
         <div class="grid three">
           <article class="card"><h3 class="teal">Stellar Ingest SDK</h3><p>Build a Go indexer with Stellar's ledger readers and transaction processors. Your application owns its storage and lifecycle unless you integrate a runtime.</p><a href="https://developers.stellar.org/docs/data/indexers/build-your-own/ingest-sdk/developer_guide">Stellar developer guide ↗</a></article>
           <article class="card"><h3 class="accent">Nebu</h3><p>Explore ledger data and compose standalone processors with JSONL, shell pipes, and tools such as <code>jq</code>.</p><a href="https://nebu.withobsrvr.com/">Nebu examples ↗</a></article>
-          <article class="card"><h3>flowctl</h3><p>Run flowctl-compatible components together, inspect their health and run state, and keep the pipeline definition in YAML.</p><a href="quickstart.html">Run the flowctl quickstart →</a></article>
+          <article class="card"><h3>flowctl</h3><p>Run flowctl-compatible components together, inspect their health and run state, and keep the pipeline definition in YAML.</p><a href="#stdio">Choose a Flowctl runtime →</a></article>
         </div>
-        <p class="measure muted">A Nebu executable speaks a JSONL stdin/stdout contract. A flowctl component speaks typed events over gRPC. Reusing processor logic is practical; running a Nebu binary unchanged as a flowctl component requires a bridge.</p>
+      </section>
+
+      <section id="stdio" class="stack">
+        <h2>Choose how to run your pipeline</h2>
+        <div class="grid">
+          <article class="card"><h3>Portable stdio</h3><p>Run a linear chain of Nebu executables and filters such as jq. The testnet example sends token transfers to SQLite and can resume a bounded backfill after both endpoints confirm delivery.</p><a href="PORTABLE_STDIO_PIPELINES.html#run-nebu-with-checkpointed-sqlite">Run the Nebu to SQLite example</a></article>
+          <article class="card"><h3>Typed gRPC components</h3><p>Use the contract-events starter with DuckDB, or build a processor with the Flowctl SDK and connect a sink that supports its protobuf event type.</p><a href="#run">Run the gRPC starter below</a></article>
+        </div>
       </section>
 
       <section id="run" class="stack">
         <div class="eyebrow">Start with a working component set</div><h2>Run contract events into DuckDB</h2>
-        <p class="measure muted">This starter uses flowctl's published Stellar ledger source, contract-events processor, and DuckDB sink. Let <code>init</code> generate the current configuration and starting ledger.</p>
+        <p class="measure muted">This gRPC starter uses flowctl's published Stellar ledger source, contract-events processor, and DuckDB sink. Let <code>init</code> generate the current configuration and starting ledger.</p>
         <div class="code"><div class="code-label">Terminal</div><pre>flowctl init --preset testnet-duckdb
 flowctl validate stellar-pipeline.yaml
 flowctl run stellar-pipeline.yaml</pre></div>
         <div class="code"><div class="code-label">Another terminal</div><pre>flowctl status
 flowctl pipelines active</pre></div>
-        <p class="caption">This is the lowest-friction path to a working flowctl indexer. It demonstrates contract-event ingestion and local storage; it does not create a hosted service or automatic restart/checkpoint recovery.</p>
+        <p class="caption">This starter demonstrates typed contract-event ingestion and local storage. Bounded checkpoints and retries are available through the portable stdio delivery example above.</p>
       </section>
 
       <section id="build" class="stack">
@@ -67,7 +74,7 @@ flowctl pipelines active</pre></div>
       </section>
 
       <section id="adapt" class="stack">
-        <div class="eyebrow">Nebu to flowctl</div><h2>Reuse the logic, adapt the component</h2>
+        <div class="eyebrow">Nebu to flowctl</div><h2>Adapt Nebu logic for gRPC</h2>
         <div class="grid">
           <article class="card"><h3>Ledger extractor</h3><p>Replace a Nebu origin such as <code>token-transfer</code> with a flowctl processor consuming <code>stellar.ledger.v1</code> and emitting a typed protobuf event.</p></article>
           <article class="card"><h3>Filter or transform</h3><p>For a first indexer, put the predicate in the extractor. If it needs its own stage, implement a flowctl processor; the current process path supports a sequential processor chain.</p></article>

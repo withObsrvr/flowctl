@@ -1,3 +1,9 @@
+---
+layout: docs
+title: Portable stdio pipelines
+permalink: /portable-stdio-reference.html
+---
+
 # Portable stdio pipelines (experimental)
 
 Flowctl can execute a nebu-compatible pipeline without gRPC component servers by using `spec.driver: stdio`.
@@ -43,25 +49,64 @@ The source and transforms write records on stdout; the sink consumes stdin. In t
 - SIGINT/SIGTERM cancellation is propagated to subprocesses, with forced termination after a short grace period.
 - The embedded flowctl control plane records a persistent **pipeline-level** run ID and running/completed/failed/stopped state, using BoltDB unless `--no-persistence` is selected. `flowctl pipelines` can inspect the run while the control plane is available and persisted run history across subsequent invocations.
 
-## Limitations (not a full C2 implementation)
+## Scope
 
-- The embedded control plane tracks the **overall pipeline run**, but individual stdio child processes do not yet register gRPC component health, send heartbeat metrics, or publish stage-level persistent status. The control plane is gRPC; **data processors themselves are not**.
-- No automatic restart or source checkpoint ownership; a successful process exit is **not** a durable sink acknowledgment.
-- OCI image-based execution and distributed placement are not supported in this mode.
-- No fan-out/fan-in or arbitrary DAG, no multiple sources or sinks.
-- Flowctl does **not** yet call `--describe-json` or enforce input/output schema compatibility for these commands. Provide trusted, pinned executable paths and test their outputs.
-- The driver connects raw byte streams. It is the processor author's responsibility to ensure each input/output boundary uses a compatible format. For NDJSON filters, do not feed raw Stellar ledger XDR directly into jq.
-- This path is primarily intended for Unix-like hosts. Portable OS cancellation semantics require additional testing.
+- Stdio runs local executables in a linear chain. OCI images, distributed placement, and fan-in or fan-out are outside this driver.
+- Pipe contents can be raw XDR or NDJSON. Decode XDR with a Nebu origin or another decoder before sending JSON to jq.
+- For compatible stages, Flowctl reads Nebu's status stream separately from the data pipe. Delivery receipts add independent evidence for bounded runs.
 
-## Implementation roadmap to full C2
+## Run Nebu with checkpointed SQLite
 
-1. Add a no-side-effect `--describe-json` preflight and schema/transport negotiation.
-2. Ingest each stage's `nebu.status.v1` status stream and publish per-stage status and throughput in the already-persisted pipeline run.
-3. Extend flowctl's control-plane inspect/stop behavior with per-stage process details and verify cross-process cancellation.
-4. Implement a gRPC bridge as an **optional adapter**, preserving provenance and many-to-one/one-to-many cardinality.
-5. Verify bounded retries and crash replay against exact sink output.
+Use Flowctl v0.2.0, a current registry build of `token-transfer` linked
+against Nebu v0.8.1 or later, and `sqlite-sink` v0.1.1 or later. Install
+both processor binaries with Nebu. If the sink installer reports v0.1.0,
+the registry cache may still hold the old entry.
 
-**Design choice:** portable processes are the default low-friction substrate; a gRPC adapter is for interoperability with existing gRPC pipelines, not a requirement imposed on jq or Python programs.
+Configure `token-transfer` as the first stage with explicit network and RPC
+settings. Omit `--last` and fixed ledger flags so Flowctl can assign a new
+range when it resumes. A filter can sit between the source and sink. Preserve
+`meta.eventId` and `meta.ledgerSequence` so SQLite can validate and deduplicate
+the resulting records. Use a dedicated SQLite destination for a new
+checkpointed stream.
+
+This example uses two historical Stellar testnet ledger positions. Set
+`from` and `through` to a small recent range available on your testnet RPC
+endpoint before running it.
+
+```yaml
+apiVersion: flowctl/v1
+kind: Pipeline
+metadata:
+  name: testnet-transfers
+spec:
+  driver: stdio
+  delivery:
+    stream: stellar:testnet:token-transfer
+    from: 6247113
+    through: 6247114
+    checkpoint:
+      path: transfers-checkpoint.db
+      revision: transfers-v1
+    retry:
+      attempts: 2
+      replay_safe_sink: true
+  sources:
+    - id: transfers
+      command: ["token-transfer"]
+      args: ["--network", "testnet", "--rpc-url", "https://soroban-testnet.stellar.org"]
+  processors:
+    - id: filter
+      command: ["jq", "-c", "select(.transfer != null)"]
+  sinks:
+    - id: sqlite
+      command: ["sqlite-sink"]
+      args: ["--db", "transfers.sqlite"]
+```
+
+Save it as `testnet-transfers.yaml`, then run
+`flowctl validate testnet-transfers.yaml` and
+`flowctl run testnet-transfers.yaml`. To continue, raise `through` while
+keeping `from`, the revision, and the database paths the same.
 
 ## Discover and check processor contracts
 

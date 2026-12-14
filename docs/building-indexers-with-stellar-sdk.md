@@ -13,17 +13,32 @@ The Stellar Ingest SDK and flowctl solve different parts of an indexer:
   them, and exposes their health and run state.
 - **Nebu** is useful for exploring data and composing standalone JSONL commands.
 
-The practical path is to reuse a flowctl source, put your indexing logic in a
-processor built with the Stellar SDK, then connect a sink that understands the
-processor's output event type. You do not have to implement ledger acquisition
-yourself for a first indexer.
+## Choose a pipeline runtime
 
-## Map a Nebu example to flowctl
+| If you want to… | Start here |
+|---|---|
+| Run standalone Nebu commands and filters such as jq under Flowctl | Use a linear [portable stdio pipeline](PORTABLE_STDIO_PIPELINES.html). Keep the existing executables and check that adjacent stages agree on format. |
+| Run the contract-events DuckDB starter or build a processor that exchanges protobuf events | Use the [gRPC starter](#run-the-existing-contract-events-indexer) and the Flowctl SDK. Match each processor's declared output type to the sink's supported input. |
 
-Nebu commands use a standalone stdin/stdout JSONL contract. Flowctl components
-use typed events over gRPC. A Nebu command therefore cannot be placed in a
-flowctl pipeline as-is; reuse its extraction logic and add a flowctl SDK
-wrapper, or write an explicit JSONL-to-gRPC bridge.
+### Run a Nebu pipeline over stdio
+
+Start with [the bounded testnet example](PORTABLE_STDIO_PIPELINES.html#run-nebu-with-checkpointed-sqlite).
+It runs `token-transfer → jq → sqlite-sink` under Flowctl. The origin turns
+ledger data into NDJSON for jq, and the sink stores the filtered records.
+Select `spec.driver: stdio` in the pipeline YAML.
+
+For a backfill you want to resume, use the example's bounded delivery
+configuration. Use a receipt-aware build of `token-transfer` linked against
+Nebu v0.8.1 or later and SQLite sink v0.1.1 or later. Preserve the event ID
+and ledger sequence through filters. Flowctl advances the checkpoint after
+both endpoints confirm the window. If a retry replays already committed
+events, the sink deduplicates them by event ID.
+
+### Map Nebu examples to gRPC components
+
+If you choose gRPC, use compatible Flowctl components or adapt the extraction
+logic behind the SDK. The table maps common shell stages to their gRPC
+counterparts.
 
 | Nebu example | flowctl path | What must match |
 |---|---|---|
@@ -32,8 +47,7 @@ wrapper, or write an explicit JSONL-to-gRPC bridge.
 | `usdc-filter`, `amount-filter`, or `jq` | Add the predicate to your extractor, or implement a flowctl processor | For separate stages, use the currently supported sequential processor chain. |
 | `json-file-sink`, `nats-sink`, or another Nebu sink | Use or build a flowctl sink | A Nebu JSONL sink does not implement flowctl's gRPC consumer interface. |
 
-The existing `contract-events-processor` is the lowest-friction example to run
-end to end. The other examples need a flowctl-compatible adapter and, for new
+The existing `contract-events-processor` is the starting point for the gRPC example below. The other examples need a flowctl-compatible adapter and, for new
 event types, a sink that knows that schema. Flowctl's process runtime currently
 supports a source-to-sink path or a sequential processor chain ending in one or
 more sinks; it is not a general fan-in DAG engine.

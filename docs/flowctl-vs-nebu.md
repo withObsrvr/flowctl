@@ -100,26 +100,21 @@ For its primary `process` runtime, flowctl:
   failure context through an embedded or external control plane;
 - supports operator stop and records run history when persistence is enabled.
 
-The current process runtime is not an arbitrary DAG engine: it does not support
-general fan-in or arbitrary topologies. Flowctl is not a scheduler or a
-high-availability service. It does not automatically restart failed runs or
-own source checkpoints. A delivery error fails the run; operators decide
-whether and where to resume, with replay behavior determined by the source
-configuration and downstream sink.
+Flowctl v0.2.0 also runs a linear chain of standalone executables with
+`spec.driver: stdio`. A Nebu origin can emit NDJSON to jq or a JavaScript
+filter and on to a sink. Flowctl can discover schemas with `--describe-json`
+and read Nebu's structured status file.
 
-Nebu remains independently useful without flowctl. Its [flowctl integration
-contract](https://github.com/withObsrvr/nebu/blob/main/docs/FLOWCTL_INTEGRATION.md)
-describes status and process signals for an orchestrator integration. Flowctl's
-current runtime does not directly consume Nebu's status file, and this contract
-does not make every Nebu processor automatically compatible with flowctl's
-gRPC component contract.
+Bounded delivery is opt-in. Flowctl checks the source's coverage receipt and
+the sink's commit receipt before saving a local checkpoint. Retries can replay
+the uncheckpointed window, so enable them with a sink that deduplicates
+replayed events. See the [portable stdio guide](PORTABLE_STDIO_PIPELINES.html).
 
 ## In short
 
 - **Explore and compose data:** use nebu.
 - **Define, launch, and inspect a component pipeline:** use flowctl.
-- **Use both:** prove the event shape with nebu, then build or select a flowctl
-  component adapter when you need the flowctl run and health view.
+- **Use both:** prove the event shape with nebu, then supervise a linear chain with the stdio driver or use typed gRPC components when the pipeline calls for them.
 
 See the [flowctl quick start](https://flowctl.withobsrvr.com/quickstart.html),
 [starter indexer guide](https://flowctl.withobsrvr.com/indexers.html), and

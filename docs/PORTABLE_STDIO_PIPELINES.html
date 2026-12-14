@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Run a portable Nebu pipeline with Flowctl and checkpointed SQLite delivery.">
+  <title>Portable stdio pipelines · flowctl</title>
+  <link rel="stylesheet" href="assets/flowctl-docs.css">
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar" aria-label="Documentation">
+      <a class="brand" href="index.html">flowctl</a>
+      <div class="sidebar-group">
+        <a href="index.html">Home</a>
+        <a href="quickstart.html">Quickstart</a>
+        <a href="indexers.html">Build Stellar indexers</a>
+        <a href="PORTABLE_STDIO_PIPELINES.html" aria-current="page">Portable stdio</a>
+      </div>
+    </aside>
+    <main class="doc-content">
+      <h1>Portable stdio pipelines</h1>
+      <p>Flowctl v0.2.0 can supervise a linear chain of local executables. Set <code>spec.driver: stdio</code> to connect one source, optional transforms, and one sink through standard input and output.</p>
+      <h2 id="run-nebu-with-checkpointed-sqlite">Run Nebu with checkpointed SQLite</h2>
+      <p>Install <code>token-transfer</code> and <code>sqlite-sink</code> with Nebu. Use a source built with Nebu v0.8.1 or later and SQLite sink v0.1.1 or later. Install jq for the filter.</p>
+      <p>Set <code>from</code> and <code>through</code> to a small recent range available on your testnet RPC endpoint, then save the YAML as <code>testnet-transfers.yaml</code>.</p>
+      <div class="code"><pre>apiVersion: flowctl/v1
+kind: Pipeline
+metadata:
+  name: testnet-transfers
+spec:
+  driver: stdio
+  delivery:
+    stream: stellar:testnet:token-transfer
+    from: 6247113
+    through: 6247114
+    checkpoint:
+      path: transfers-checkpoint.db
+      revision: transfers-v1
+    retry:
+      attempts: 2
+      replay_safe_sink: true
+  sources:
+    - id: transfers
+      command: [&quot;token-transfer&quot;]
+      args: [&quot;--network&quot;, &quot;testnet&quot;, &quot;--rpc-url&quot;, &quot;https://soroban-testnet.stellar.org&quot;]
+  processors:
+    - id: filter
+      command: [&quot;jq&quot;, &quot;-c&quot;, &quot;select(.transfer != null)&quot;]
+  sinks:
+    - id: sqlite
+      command: [&quot;sqlite-sink&quot;]
+      args: [&quot;--db&quot;, &quot;transfers.sqlite&quot;]</pre></div>
+      <div class="code"><pre>flowctl validate testnet-transfers.yaml
+flowctl run testnet-transfers.yaml</pre></div>
+      <h2 id="resume-and-retry">Resume and retry</h2>
+      <p>Extend <code>through</code> while keeping <code>from</code>, the revision, and the database paths unchanged. Flowctl resumes at the next uncommitted ledger and advances its checkpoint after both delivery receipts verify.</p>
+      <p>A retry can replay events the sink already committed. The SQLite sink deduplicates by event ID. Preserve the ID and ledger sequence through filters, and use a dedicated SQLite destination for each new checkpointed stream.</p>
+      <p><a href="https://github.com/withObsrvr/flowctl/blob/main/docs/PORTABLE_STDIO_PIPELINES.md">Read the full delivery protocol and configuration reference</a>.</p>
+      <footer class="footer"><a href="index.html">Home</a><a href="indexers.html">Build Stellar indexers</a><a href="quickstart.html">Quickstart</a></footer>
+    </main>
+  </div>
+</body>
+</html>
